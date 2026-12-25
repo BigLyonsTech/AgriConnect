@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -87,7 +88,7 @@ public class EscrowService {
             String reference = event.path("data").path("reference").asText();
 
             if ("charge.success".equals(eventType)) {
-                EscrowTransaction transaction = escrowTransactionRepository.findByPaystackReference(reference)
+                EscrowTransaction transaction = escrowTransactionRepository.findByPaystackReferenceForUpdate(reference)
                         .orElseThrow(() -> new NotFoundException("No escrow transaction for reference: " + reference));
                 // Paystack retries webhooks, so the same event can arrive again after the
                 // funds were released. Only PENDING -> HELD is a valid move; anything else
@@ -107,8 +108,15 @@ public class EscrowService {
                 transaction.setStatus(EscrowStatus.HELD);
                 escrowTransactionRepository.save(transaction);
 
-                Order order = orderRepository.findById(transaction.getOrderId())
-                        .orElseThrow(() -> new NotFoundException("Order not found: " + transaction.getOrderId()));
+                Order order = marketplaceService.getOrderForUpdate(transaction.getOrderId());
+                // The buyer can still complete an old Paystack page after cancelling, or after
+                // paying through another one. The money did arrive, so it is recorded as HELD,
+                // but it must not revive the order: it has to be refunded.
+                if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+                    log.error("Refund needed: payment {} arrived for order {}, which is already {}",
+                            reference, order.getId(), order.getStatus());
+                    return;
+                }
                 order.setStatus(OrderStatus.PAID);
                 orderRepository.save(order);
             }
@@ -118,7 +126,7 @@ public class EscrowService {
     }
 
     /**
-     * Marks held funds as released to the seller. In a real deployment this
+     * Marks held funds as released to the seller, once the order is fulfilled. In a real deployment this
      * would call Paystack's Transfer API to actually move money to the
      * seller's registered account; that call needs a verified payout
      * recipient set up per-organization, which is out of scope here, so this
@@ -128,16 +136,24 @@ public class EscrowService {
     public void releaseFunds(Long orderId) {
         SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
 
-        Order order = marketplaceService.getOrder(orderId);
+        Order order = marketplaceService.getOrderForUpdate(orderId);
         if (!order.getSellerOrganizationId().equals(SecurityUtils.currentTenantId())) {
             throw new AccessDeniedException("This order does not belong to your organization's listings");
         }
 
-        EscrowTransaction transaction = escrowTransactionRepository.findByOrderId(orderId)
-                .orElseThrow(() -> new NotFoundException("No escrow transaction for order: " + orderId));
-        if (transaction.getStatus() != EscrowStatus.HELD) {
-            throw new IllegalArgumentException("Funds must be HELD before they can be released");
+        if (order.getStatus() != OrderStatus.FULFILLED) {
+            throw new IllegalArgumentException("Mark the order as fulfilled before releasing its funds");
         }
+
+        List<EscrowTransaction> transactions = escrowTransactionRepository.findByOrderIdInOrderById(List.of(orderId));
+        // A duplicate payment is also HELD, but it is owed back to the buyer: release only once.
+        if (transactions.stream().anyMatch(t -> t.getStatus() == EscrowStatus.RELEASED)) {
+            throw new IllegalArgumentException("The funds for this order were already released");
+        }
+        EscrowTransaction transaction = transactions.stream()
+                .filter(t -> t.getStatus() == EscrowStatus.HELD)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Funds must be HELD before they can be released"));
         transaction.setStatus(EscrowStatus.RELEASED);
         escrowTransactionRepository.save(transaction);
     }

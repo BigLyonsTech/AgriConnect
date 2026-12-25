@@ -1,11 +1,25 @@
 import { useEffect, useState } from 'react';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../features/auth/AuthContext';
-import { markOrderFulfilled, myOrders, ordersAgainstMyListings } from '../api/marketplaceApi';
+import { cancelOrder, markOrderFulfilled, myOrders, ordersAgainstMyListings } from '../api/marketplaceApi';
 import { initiatePayment, releaseFunds } from '../api/paymentApi';
 import { extractErrorMessage } from '../utils/errors';
 
 const CAN_SELL = ['OWNER', 'ADMIN', 'FARMER'];
+
+/** Order status, plus where the money is once a payment has been received. */
+function StatusCell({ order }) {
+  const refundDue = order.status === 'CANCELLED' && order.escrowStatus === 'HELD';
+  return (
+    <td>
+      <span className={`badge badge-${order.status.toLowerCase()}`}>{order.status}</span>
+      {order.status === 'FULFILLED' && order.escrowStatus === 'RELEASED' && (
+        <> <span className="badge badge-released">FUNDS RELEASED</span></>
+      )}
+      {refundDue && <> <span className="badge badge-pending">REFUND DUE</span></>}
+    </td>
+  );
+}
 
 export default function OrdersPage() {
   const { user } = useAuth();
@@ -36,8 +50,21 @@ export default function OrdersPage() {
     }
   };
 
+  const handleCancel = async (order, reload) => {
+    setError('');
+    setNotice('');
+    try {
+      await cancelOrder(order.id);
+      setNotice(`Order #${order.id} cancelled. The stock is back on the listing.`);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+    reload();
+  };
+
   const handleFulfill = async (order) => {
     setError('');
+    setNotice('');
     try {
       await markOrderFulfilled(order.id);
       loadSeller();
@@ -48,6 +75,7 @@ export default function OrdersPage() {
 
   const handleRelease = async (order) => {
     setError('');
+    setNotice('');
     try {
       await releaseFunds(order.id);
       setNotice('Funds released to seller.');
@@ -77,10 +105,13 @@ export default function OrdersPage() {
                     <td>#{order.id}</td>
                     <td>{order.quantity}</td>
                     <td>₦{Number(order.totalAmount).toLocaleString()}</td>
-                    <td><span className={`badge badge-${order.status.toLowerCase()}`}>{order.status}</span></td>
-                    <td>
+                    <StatusCell order={order} />
+                    <td style={{ display: 'flex', gap: 6 }}>
                       {order.status === 'PENDING_PAYMENT' && (
-                        <button className="btn-primary-sm" onClick={() => handlePay(order)}>Pay with Paystack</button>
+                        <>
+                          <button className="btn-primary-sm" onClick={() => handlePay(order)}>Pay with Paystack</button>
+                          <button className="btn-danger-sm" onClick={() => handleCancel(order, loadBuyer)}>Cancel</button>
+                        </>
                       )}
                     </td>
                   </tr>
@@ -105,12 +136,15 @@ export default function OrdersPage() {
                     <td>#{order.id}</td>
                     <td>{order.quantity}</td>
                     <td>₦{Number(order.totalAmount).toLocaleString()}</td>
-                    <td><span className={`badge badge-${order.status.toLowerCase()}`}>{order.status}</span></td>
+                    <StatusCell order={order} />
                     <td style={{ display: 'flex', gap: 6 }}>
+                      {order.status === 'PENDING_PAYMENT' && (
+                        <button className="btn-danger-sm" onClick={() => handleCancel(order, loadSeller)}>Cancel</button>
+                      )}
                       {order.status === 'PAID' && (
                         <button className="btn-primary-sm" onClick={() => handleFulfill(order)}>Mark Fulfilled</button>
                       )}
-                      {order.status === 'PAID' && (
+                      {order.status === 'FULFILLED' && order.escrowStatus === 'HELD' && (
                         <button className="btn-success-sm" onClick={() => handleRelease(order)}>
                           Release Funds
                         </button>

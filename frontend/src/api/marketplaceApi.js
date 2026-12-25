@@ -11,3 +11,5 @@ export const ordersAgainstMyListings = () =>
   httpClient.get('/api/marketplace/orders/against-my-listings').then((r) => r.data);
 export const markOrderFulfilled = (id) =>
   httpClient.post(`/api/marketplace/orders/${id}/fulfill`).then((r) => r.data);
+export const cancelOrder = (id) =>
+  httpClient.post(`/api/marketplace/orders/${id}/cancel`).then((r) => r.data);

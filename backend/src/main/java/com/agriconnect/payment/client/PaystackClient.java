@@ -41,7 +41,8 @@ public class PaystackClient {
     public record InitResult(String authorizationUrl, String accessCode, String reference) {}
 
     public InitResult initializeTransaction(String email, BigDecimal amountNaira, String reference) {
-        int amountKobo = amountNaira.multiply(BigDecimal.valueOf(100)).intValue();
+        // long, not int: an int overflows above about 21.4 million naira.
+        long amountKobo = amountNaira.movePointRight(2).longValueExact();
         String body = String.format(
                 "{\"email\":\"%s\",\"amount\":%d,\"reference\":\"%s\"}",
                 email, amountKobo, reference

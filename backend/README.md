@@ -48,6 +48,19 @@ tenant filtering would break that by design. Instead:
 This is worth stating plainly in your project defense: **multi-tenancy
 isolates private operational data, not the public surface built on top of it.**
 
+## Order lifecycle
+
+```
+PENDING_PAYMENT --payment webhook--> PAID --seller fulfils--> FULFILLED --seller releases--> escrow RELEASED
+       \--buyer or seller cancels--> CANCELLED (stock returns to the listing)
+```
+
+- Placing, cancelling and closing lock the listing row, so concurrent orders
+  cannot oversell it. Every order status change locks the order row.
+- Escrow is released only for a `FULFILLED` order, and only once.
+- A payment that arrives for a cancelled or already paid order is recorded as
+  `HELD` and logged as `Refund needed`; refunding it is a manual step.
+
 ## Role-based access
 
 Four roles: `OWNER`, `ADMIN`, `FARMER`, `BUYER`. `SecurityUtils.requireRole(...)`
@@ -68,7 +81,7 @@ via `GlobalExceptionHandler`.
 | Yield | `GET/POST /api/yield-records`, `DELETE /api/yield-records/{id}` |
 | Finance | `GET/POST /api/finance/expenses`, `GET/POST /api/finance/revenues`, `DELETE .../{id}` |
 | Marketplace | `GET /api/marketplace/listings` (public), `POST .../listings`, `GET .../listings/mine`, `DELETE .../listings/{id}` |
-| Orders | `POST /api/marketplace/orders`, `GET .../orders/mine`, `GET .../orders/against-my-listings`, `POST .../orders/{id}/fulfill` |
+| Orders | `POST /api/marketplace/orders`, `GET .../orders/mine`, `GET .../orders/against-my-listings`, `POST .../orders/{id}/fulfill`, `POST .../orders/{id}/cancel` |
 | Payments | `POST /api/payments/initiate`, `POST /api/payments/webhook` (public), `POST /api/payments/orders/{id}/release` |
 | Analytics | `GET /api/analytics/dashboard` |
 
@@ -112,6 +125,7 @@ mvn clean test
 |---|---|
 | `FarmServiceTest` | Role-guarded create, rejection for wrong role, not-found lookup |
 | `MarketplaceServiceTest` | Listing creation, order total calculation, insufficient-stock rejection, sold-out transition |
+| `OrderLifecycleIT` | Concurrent orders never oversell, cancel restores stock, release needs fulfilment, late and duplicate payments |
 | `PaystackClientTest` | HMAC-SHA512 webhook signature verification (valid / tampered / missing) |
 | `AnalyticsServiceTest` | Cross-module aggregation and net-profit math |
 

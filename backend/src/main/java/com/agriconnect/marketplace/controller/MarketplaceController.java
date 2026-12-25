@@ -56,6 +56,11 @@ public class MarketplaceController {
         return marketplaceService.ordersAgainstMyListings();
     }
 
+    @PostMapping("/orders/{id}/cancel")
+    public OrderResponse cancelOrder(@PathVariable Long id) {
+        return marketplaceService.cancelOrder(id);
+    }
+
     @PostMapping("/orders/{id}/fulfill")
     public OrderResponse markFulfilled(@PathVariable Long id) {
         return marketplaceService.markFulfilled(id);
