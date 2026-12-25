@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * The one-click demo seeds once, logs in as farmer or buyer, keeps the two
- * demo orgs isolated, and supports the full fulfil -> release escrow flow.
+ * demo orgs isolated, and supports the full fulfil -> confirm delivery flow.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -74,7 +74,7 @@ class DemoIT {
         mockMvc.perform(post("/api/marketplace/orders/" + paidOrderId + "/fulfill").header("Authorization", farmerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FULFILLED"));
-        mockMvc.perform(post("/api/payments/orders/" + paidOrderId + "/release").header("Authorization", farmerToken))
+        mockMvc.perform(post("/api/payments/orders/" + paidOrderId + "/confirm-delivery").header("Authorization", buyerToken))
                 .andExpect(status().is2xxSuccessful());
 
         // Reset restores the starting state so the walkthrough can be rerun,

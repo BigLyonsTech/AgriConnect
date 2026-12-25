@@ -34,9 +34,10 @@ public class PaymentController {
         return ResponseEntity.ok().build();
     }
 
-    @PostMapping("/orders/{orderId}/release")
-    public ResponseEntity<Void> release(@PathVariable Long orderId) {
-        escrowService.releaseFunds(orderId);
+    /** Buyer only: confirms the goods arrived and releases the escrow to the seller. */
+    @PostMapping("/orders/{orderId}/confirm-delivery")
+    public ResponseEntity<Void> confirmDelivery(@PathVariable Long orderId) {
+        escrowService.confirmDelivery(orderId);
         return ResponseEntity.noContent().build();
     }
 }

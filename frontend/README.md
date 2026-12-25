@@ -21,7 +21,7 @@ src/
 │   ├── InventoryPage.jsx
 │   ├── FinancePage.jsx      # expenses, revenue, live profit calculation
 │   ├── MarketplacePage.jsx  # public browse + seller listing management + place order
-│   └── OrdersPage.jsx       # buyer payment flow, seller fulfill/release flow
+│   └── OrdersPage.jsx       # buyer payment flow, seller fulfill, buyer confirm-delivery
 ├── utils/errors.js
 └── styles/                  # auth.css, dashboard.css, landing.css, applayout.css
 ```
@@ -46,9 +46,9 @@ Opens on `http://localhost:5173`.
 The app reads the logged-in user's role (`OWNER`/`ADMIN`/`FARMER`/`BUYER`,
 returned at login/register) and adapts:
 - Only sellers (`OWNER`/`ADMIN`/`FARMER`) see "My Listings" and the create-listing
-  form, and the fulfill/release actions on Orders.
+  form, and the fulfill action on Orders.
 - Only `BUYER` accounts see the order-quantity input on the Marketplace browse
-  tab and the "Pay with Paystack" button on Orders.
+  tab and the "Pay with Paystack" and "Confirm Delivery" buttons on Orders.
 
 ## Payment flow (demo-mode note)
 

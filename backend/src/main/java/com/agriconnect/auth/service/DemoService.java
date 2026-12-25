@@ -47,12 +47,12 @@ import java.util.UUID;
 /**
  * One-click "Try the live demo" login. The first call seeds a seller org
  * (OWNER) and a buyer org (BUYER) with realistic data across every module,
- * including a PAID order whose escrow is HELD so the fulfil -> release flow
+ * including a PAID order whose escrow is HELD so the fulfil -> confirm delivery flow
  * can be shown. Later calls just issue a token for the existing demo user.
  *
  * {@link #reset()} wipes both demo orgs' data and seeds it again (keeping the
  * orgs and users, so open demo sessions stay valid), so the walkthrough can
- * be rerun after the PAID order has been fulfilled and released.
+ * be rerun after the PAID order has been fulfilled and confirmed.
  *
  * Demo users get a random password nobody knows; access is only through this
  * endpoint, which can be switched off with app.demo.enabled=false.
@@ -224,7 +224,7 @@ public class DemoService {
         listing(seller, main, "Live goats", "West African Dwarf, 8-12 months", 65000, "head", 10);
 
         // Paid order with funds held in escrow: the seller can mark it
-        // fulfilled and release the funds during the demo.
+        // fulfilled, then the buyer confirms delivery to release the funds.
         Order paid = order(tomatoListing, buyer, seller, 50, OrderStatus.PAID);
         EscrowTransaction escrow = new EscrowTransaction();
         escrow.setOrderId(paid.getId());

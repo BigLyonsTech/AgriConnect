@@ -126,23 +126,25 @@ public class EscrowService {
     }
 
     /**
-     * Marks held funds as released to the seller, once the order is fulfilled. In a real deployment this
+     * The buyer confirms a fulfilled order arrived, which releases the held
+     * funds to the seller. Only the buyer can do this: a seller able to release
+     * their own funds would defeat the escrow. In a real deployment this
      * would call Paystack's Transfer API to actually move money to the
      * seller's registered account; that call needs a verified payout
      * recipient set up per-organization, which is out of scope here, so this
      * is a state transition that documents the intended flow.
      */
     @Transactional
-    public void releaseFunds(Long orderId) {
-        SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
+    public void confirmDelivery(Long orderId) {
+        SecurityUtils.requireRole("BUYER");
 
         Order order = marketplaceService.getOrderForUpdate(orderId);
-        if (!order.getSellerOrganizationId().equals(SecurityUtils.currentTenantId())) {
-            throw new AccessDeniedException("This order does not belong to your organization's listings");
+        if (!order.getBuyerOrganizationId().equals(SecurityUtils.currentTenantId())) {
+            throw new AccessDeniedException("This order does not belong to your organization");
         }
 
         if (order.getStatus() != OrderStatus.FULFILLED) {
-            throw new IllegalArgumentException("Mark the order as fulfilled before releasing its funds");
+            throw new IllegalArgumentException("The seller has not marked this order as fulfilled yet");
         }
 
         List<EscrowTransaction> transactions = escrowTransactionRepository.findByOrderIdInOrderById(List.of(orderId));

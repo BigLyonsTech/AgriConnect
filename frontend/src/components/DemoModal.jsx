@@ -18,7 +18,7 @@ const TOUR_STEPS = [
   { src: '/demo/tour-marketplace.webp', title: 'Buyers order across organisations',
     text: 'Listings are visible to every buyer on the platform. Buyers order straight from the listing.' },
   { src: '/demo/tour-orders.webp', title: 'Escrow-protected payments',
-    text: 'Buyers pay through Paystack into escrow. The seller fulfils the order, then releases the funds.' },
+    text: 'Buyers pay through Paystack into escrow. The seller is paid once the buyer confirms delivery.' },
 ];
 
 export default function DemoModal({ open, onClose }) {
