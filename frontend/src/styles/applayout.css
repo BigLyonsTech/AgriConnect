@@ -42,6 +42,8 @@
   padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-family: inherit;
   background: var(--surface); color: var(--text);
 }
+.field-error{ color: var(--danger); font-size: 12px; font-weight: 500; }
+.form-grid [aria-invalid="true"]{ border-color: var(--danger); }
 .btn-primary-sm{
   padding: 10px 18px; border: 1px solid transparent; border-radius: 8px; background: var(--green); color: #fff;
   font-weight: 700; font-size: 13px; cursor: pointer;
@@ -55,7 +57,9 @@
   padding: 7px 12px; border: 1px solid var(--danger-line); border-radius: 7px; background: var(--surface);
   color: var(--danger); font-weight: 600; font-size: 12px; cursor: pointer;
 }
-.btn-danger-sm:hover{ background: var(--danger-bg); }
+.btn-danger-sm:hover:not(:disabled), .btn-danger-sm.armed{ background: var(--danger-bg); }
+.btn-danger-sm.armed{ border-color: var(--danger); }
+.btn-danger-sm:disabled, .btn-success-sm:disabled{ opacity: .6; cursor: not-allowed; }
 /* Same shape as btn-danger-sm, for non-destructive row actions. */
 .btn-success-sm{
   padding: 7px 12px; border: 1px solid var(--green-line); border-radius: 7px; background: var(--surface);

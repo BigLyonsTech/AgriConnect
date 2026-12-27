@@ -4,6 +4,7 @@ import AppLayout from '../components/AppLayout';
 import { useAuth } from '../features/auth/AuthContext';
 import { getDashboardSummary } from '../api/analyticsApi';
 import { extractErrorMessage } from '../utils/errors';
+import { CAN_SELL } from '../utils/roles';
 import '../styles/dashboard.css';
 
 export default function DashboardPage() {
@@ -24,8 +25,9 @@ export default function DashboardPage() {
         You're logged in to <strong>{user?.organizationName}</strong> as <strong>{user?.role}</strong>.
       </p>
 
-      {error && <div className="page-error">{error}</div>}
+      {error && <div className="page-error" role="alert">{error}</div>}
 
+      {!summary && !error && <p className="page-empty">Loading…</p>}
       {summary && (
         <div className="summary-grid">
           <div className="summary-card"><small>Farms</small><strong>{summary.totalFarms}</strong></div>
@@ -40,22 +42,26 @@ export default function DashboardPage() {
       )}
 
       <div className="dashboard-placeholder-grid">
-        <Link to="/farms" className="placeholder-card" style={{ textDecoration: 'none' }}>
-          <h3>🌾 Farms</h3>
-          <p>Manage your farms</p>
-        </Link>
-        <Link to="/crops-livestock" className="placeholder-card" style={{ textDecoration: 'none' }}>
-          <h3>🌽 Crops & Livestock</h3>
-          <p>Track what's growing</p>
-        </Link>
-        <Link to="/inventory" className="placeholder-card" style={{ textDecoration: 'none' }}>
-          <h3>📦 Inventory</h3>
-          <p>Manage stock levels</p>
-        </Link>
-        <Link to="/finance" className="placeholder-card" style={{ textDecoration: 'none' }}>
-          <h3>💰 Finance</h3>
-          <p>Track income & expenses</p>
-        </Link>
+        {CAN_SELL.includes(user?.role) && (
+          <>
+            <Link to="/farms" className="placeholder-card" style={{ textDecoration: 'none' }}>
+              <h3>🌾 Farms</h3>
+              <p>Manage your farms</p>
+            </Link>
+            <Link to="/crops-livestock" className="placeholder-card" style={{ textDecoration: 'none' }}>
+              <h3>🌽 Crops & Livestock</h3>
+              <p>Track what's growing</p>
+            </Link>
+            <Link to="/inventory" className="placeholder-card" style={{ textDecoration: 'none' }}>
+              <h3>📦 Inventory</h3>
+              <p>Manage stock levels</p>
+            </Link>
+            <Link to="/finance" className="placeholder-card" style={{ textDecoration: 'none' }}>
+              <h3>💰 Finance</h3>
+              <p>Track income & expenses</p>
+            </Link>
+          </>
+        )}
         <Link to="/marketplace" className="placeholder-card" style={{ textDecoration: 'none' }}>
           <h3>🛒 Marketplace</h3>
           <p>Buy & sell produce</p>

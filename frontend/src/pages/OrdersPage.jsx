@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import AppLayout from '../components/AppLayout';
+import ConfirmButton from '../components/ConfirmButton';
+import { ActionMessage, ListStatus } from '../components/Feedback';
 import { useAuth } from '../features/auth/AuthContext';
 import { cancelOrder, markOrderFulfilled, myOrders, ordersAgainstMyListings } from '../api/marketplaceApi';
 import { confirmDelivery, initiatePayment } from '../api/paymentApi';
-import { extractErrorMessage } from '../utils/errors';
-
-const CAN_SELL = ['OWNER', 'ADMIN', 'FARMER'];
+import { useAction } from '../hooks/useAction';
+import { useList } from '../hooks/useList';
+import { CAN_SELL } from '../utils/roles';
 
 /** Order status, plus where the money is once a payment has been received. */
 function StatusCell({ order }) {
@@ -26,87 +28,59 @@ function StatusCell({ order }) {
 
 export default function OrdersPage() {
   const { user } = useAuth();
-  const [asBuyer, setAsBuyer] = useState([]);
-  const [asSeller, setAsSeller] = useState([]);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const isBuyer = user?.role === 'BUYER';
+  const canSell = CAN_SELL.includes(user?.role);
+  const asBuyer = useList(myOrders, isBuyer);
+  const asSeller = useList(ordersAgainstMyListings, canSell);
+  const action = useAction();
+  const busy = action.busy !== null;
   // Confirming pays the seller and cannot be undone, so it takes a second click.
   const [confirmingId, setConfirmingId] = useState(null);
 
-  const loadBuyer = () => myOrders().then(setAsBuyer).catch(() => {});
-  const loadSeller = () => ordersAgainstMyListings().then(setAsSeller).catch(() => {});
-
-  useEffect(() => {
-    if (user?.role === 'BUYER') loadBuyer();
-    if (CAN_SELL.includes(user?.role)) loadSeller();
-  }, [user?.role]);
-
-  const handlePay = async (order) => {
-    setError('');
-    setNotice('');
-    try {
-      const result = await initiatePayment({ orderId: order.id, payerEmail: user.email });
-      setNotice(
-        `Payment initialized (ref: ${result.reference}). In production you'd be redirected to: ${result.authorizationUrl}`
-      );
-      loadBuyer();
-    } catch (err) {
-      setError(extractErrorMessage(err, 'Could not start payment. Check that PAYSTACK_SECRET_KEY is configured on the backend.'));
-    }
+  // Reload even after a failure: it often means the other side changed the order.
+  const act = async (order, list, request, options) => {
+    await action.run(request, { key: order.id, ...options });
+    list.reload();
   };
 
-  const handleCancel = async (order, reload) => {
-    setError('');
-    setNotice('');
-    try {
-      await cancelOrder(order.id);
-      setNotice(`Order #${order.id} cancelled. The stock is back on the listing.`);
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    }
-    reload();
-  };
+  const handlePay = (order) =>
+    act(order, asBuyer, () => initiatePayment({ orderId: order.id, payerEmail: user.email }), {
+      success: (result) =>
+        `Payment initialized (ref: ${result.reference}). In production you'd be redirected to: ${result.authorizationUrl}`,
+      fallback: 'Could not start the payment. Please try again.',
+    });
 
-  const handleFulfill = async (order) => {
-    setError('');
-    setNotice('');
-    try {
-      await markOrderFulfilled(order.id);
-      loadSeller();
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    }
-  };
+  const handleCancel = (order, list) =>
+    act(order, list, () => cancelOrder(order.id), {
+      success: `Order #${order.id} cancelled. The stock is back on the listing.`,
+    });
 
-  const handleConfirmDelivery = async (order) => {
-    setError('');
-    setNotice('');
+  const handleFulfill = (order) =>
+    act(order, asSeller, () => markOrderFulfilled(order.id), {
+      success: `Order #${order.id} marked as fulfilled. You are paid once the buyer confirms delivery.`,
+    });
+
+  const handleConfirmDelivery = (order) => {
     setConfirmingId(null);
-    try {
-      await confirmDelivery(order.id);
-      setNotice(`Delivery of order #${order.id} confirmed. The funds were released to the seller.`);
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    }
-    loadBuyer();
+    return act(order, asBuyer, () => confirmDelivery(order.id), {
+      success: `Delivery of order #${order.id} confirmed. The funds were released to the seller.`,
+    });
   };
 
   return (
     <AppLayout>
       <div className="page-header"><h1>Orders</h1></div>
-      {error && <div className="page-error">{error}</div>}
-      {notice && <div className="page-notice">{notice}</div>}
+      <ActionMessage action={action} />
 
-      {user?.role === 'BUYER' && (
+      {isBuyer && (
         <>
           <h3 style={{ marginBottom: 12, fontSize: 15 }}>My Purchases</h3>
-          {asBuyer.length === 0 ? (
-            <p className="page-empty">You haven't placed any orders yet — visit the Marketplace tab.</p>
-          ) : (
+          <ListStatus list={asBuyer} empty="You haven't placed any orders yet — visit the Marketplace tab." />
+          {asBuyer.items.length > 0 && (
             <table className="data-table" style={{ marginBottom: 32 }}>
               <thead><tr><th>Order #</th><th>Quantity</th><th>Total</th><th>Status</th><th></th></tr></thead>
               <tbody>
-                {asBuyer.map((order) => (
+                {asBuyer.items.map((order) => (
                   <tr key={order.id}>
                     <td>#{order.id}</td>
                     <td>{order.quantity}</td>
@@ -115,18 +89,18 @@ export default function OrdersPage() {
                     <td style={{ display: 'flex', gap: 6 }}>
                       {order.status === 'PENDING_PAYMENT' && (
                         <>
-                          <button className="btn-primary-sm" onClick={() => handlePay(order)}>Pay with Paystack</button>
-                          <button className="btn-danger-sm" onClick={() => handleCancel(order, loadBuyer)}>Cancel</button>
+                          <button className="btn-primary-sm" disabled={busy} onClick={() => handlePay(order)}>Pay with Paystack</button>
+                          <ConfirmButton disabled={busy} onConfirm={() => handleCancel(order, asBuyer)}>Cancel</ConfirmButton>
                         </>
                       )}
                       {order.status === 'FULFILLED' && order.escrowStatus === 'HELD' && (
                         confirmingId === order.id ? (
                           <>
-                            <button className="btn-primary-sm" onClick={() => handleConfirmDelivery(order)}>Yes, release funds</button>
+                            <button className="btn-primary-sm" disabled={busy} onClick={() => handleConfirmDelivery(order)}>Yes, release funds</button>
                             <button className="btn-danger-sm" onClick={() => setConfirmingId(null)}>Not yet</button>
                           </>
                         ) : (
-                          <button className="btn-success-sm" onClick={() => setConfirmingId(order.id)}>Confirm Delivery</button>
+                          <button className="btn-success-sm" disabled={busy} onClick={() => setConfirmingId(order.id)}>Confirm Delivery</button>
                         )
                       )}
                     </td>
@@ -138,16 +112,15 @@ export default function OrdersPage() {
         </>
       )}
 
-      {CAN_SELL.includes(user?.role) && (
+      {canSell && (
         <>
           <h3 style={{ marginBottom: 12, fontSize: 15 }}>Orders Against My Listings</h3>
-          {asSeller.length === 0 ? (
-            <p className="page-empty">No orders against your listings yet.</p>
-          ) : (
+          <ListStatus list={asSeller} empty="No orders against your listings yet." />
+          {asSeller.items.length > 0 && (
             <table className="data-table">
               <thead><tr><th>Order #</th><th>Quantity</th><th>Total</th><th>Status</th><th></th></tr></thead>
               <tbody>
-                {asSeller.map((order) => (
+                {asSeller.items.map((order) => (
                   <tr key={order.id}>
                     <td>#{order.id}</td>
                     <td>{order.quantity}</td>
@@ -155,10 +128,10 @@ export default function OrdersPage() {
                     <StatusCell order={order} />
                     <td style={{ display: 'flex', gap: 6 }}>
                       {order.status === 'PENDING_PAYMENT' && (
-                        <button className="btn-danger-sm" onClick={() => handleCancel(order, loadSeller)}>Cancel</button>
+                        <ConfirmButton disabled={busy} onConfirm={() => handleCancel(order, asSeller)}>Cancel</ConfirmButton>
                       )}
                       {order.status === 'PAID' && (
-                        <button className="btn-primary-sm" onClick={() => handleFulfill(order)}>Mark Fulfilled</button>
+                        <button className="btn-primary-sm" disabled={busy} onClick={() => handleFulfill(order)}>Mark Fulfilled</button>
                       )}
                     </td>
                   </tr>
@@ -169,7 +142,7 @@ export default function OrdersPage() {
         </>
       )}
 
-      {user?.role !== 'BUYER' && !CAN_SELL.includes(user?.role) && (
+      {!isBuyer && !canSell && (
         <p className="page-empty">Your role doesn't have order visibility.</p>
       )}
     </AppLayout>

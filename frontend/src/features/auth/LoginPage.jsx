@@ -6,7 +6,7 @@ import ThemeToggle from '../../components/ThemeToggle';
 import '../../styles/auth.css';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, sessionExpired } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || '/dashboard';
@@ -27,7 +27,7 @@ export default function LoginPage() {
       await login(form.email, form.password);
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(extractErrorMessage(err, 'Invalid email or password.'));
+      setError(extractErrorMessage(err, 'Could not log you in. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -43,9 +43,12 @@ export default function LoginPage() {
         <h1>Welcome back</h1>
         <p className="auth-subtitle">Log in to manage your farm and marketplace.</p>
 
-        {error && <div className="auth-error">{error}</div>}
+        {sessionExpired && !error && (
+          <div className="auth-notice" role="status">Your session has expired. Please log in again.</div>
+        )}
+        {error && <div className="auth-error" role="alert">{error}</div>}
 
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit}>
           <label htmlFor="email">Email</label>
           <input
             id="email"

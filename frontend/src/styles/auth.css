@@ -34,6 +34,16 @@
   font-size: 13px;
   margin-bottom: 18px;
 }
+.auth-notice{
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+.auth-card .field-error{ color: var(--danger); font-size: 12px; }
+.auth-card input[aria-invalid="true"]{ border-color: var(--danger); }
 .auth-card form{ display: flex; flex-direction: column; gap: 6px; }
 .auth-card label{ font-size: 13px; font-weight: 600; color: var(--text-2); margin-top: 12px; }
 .auth-card input{
