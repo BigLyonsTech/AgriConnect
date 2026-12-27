@@ -48,8 +48,7 @@ public final class SecurityUtils {
     public static void requireRole(String... allowedRoles) {
         String role = currentRole();
         if (role == null || Arrays.stream(allowedRoles).noneMatch(role::equals)) {
-            throw new AccessDeniedException(
-                    "This action requires one of the following roles: " + Arrays.toString(allowedRoles));
+            throw new AccessDeniedException("Your account type is not allowed to do this");
         }
     }
 }

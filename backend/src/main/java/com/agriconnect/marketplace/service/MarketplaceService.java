@@ -1,5 +1,7 @@
 package com.agriconnect.marketplace.service;
 
+import com.agriconnect.farm.service.FarmService;
+import java.math.RoundingMode;
 import com.agriconnect.common.exception.NotFoundException;
 import com.agriconnect.common.security.SecurityUtils;
 import com.agriconnect.marketplace.dto.ListingRequest;
@@ -32,17 +34,24 @@ public class MarketplaceService {
     private final ListingRepository listingRepository;
     private final OrderRepository orderRepository;
     private final EscrowTransactionRepository escrowTransactionRepository;
+    private final FarmService farmService;
 
     public MarketplaceService(ListingRepository listingRepository, OrderRepository orderRepository,
-                              EscrowTransactionRepository escrowTransactionRepository) {
+                              EscrowTransactionRepository escrowTransactionRepository,
+                              FarmService farmService) {
         this.listingRepository = listingRepository;
         this.orderRepository = orderRepository;
         this.escrowTransactionRepository = escrowTransactionRepository;
+        this.farmService = farmService;
     }
 
     @Transactional
     public ListingResponse createListing(ListingRequest request) {
         SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
+
+        if (request.getFarmId() != null) {
+            farmService.getOwnedFarm(request.getFarmId());
+        }
 
         Listing listing = new Listing();
         listing.setOrganizationId(SecurityUtils.currentTenantId());
@@ -95,7 +104,10 @@ public class MarketplaceService {
             throw new IllegalArgumentException("Not enough quantity available on this listing");
         }
         // total_amount is NUMERIC(12,2); price and quantity each fit, but their product may not.
-        BigDecimal total = listing.getPricePerUnit().multiply(request.getQuantity());
+        BigDecimal total = listing.getPricePerUnit().multiply(request.getQuantity()).setScale(2, RoundingMode.HALF_UP);
+        if (total.signum() == 0) {
+            throw new IllegalArgumentException("Order total is below ₦0.01. Order a larger quantity.");
+        }
         if (total.compareTo(MAX_ORDER_TOTAL) > 0) {
             throw new IllegalArgumentException("Order total cannot exceed " + MAX_ORDER_TOTAL.toPlainString());
         }

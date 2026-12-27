@@ -1,5 +1,6 @@
 package com.agriconnect.common.exception;
 
+import org.springframework.dao.ConcurrencyFailureException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -51,6 +52,18 @@ public class GlobalExceptionHandler {
         return respond(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(ConflictException ex) {
+        return respond(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** Two requests fought over the same row (lock timeout or deadlock); trying again normally works. */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleConcurrency(ConcurrencyFailureException ex) {
+        log.warn("Concurrent update: {}", ex.getMessage());
+        return respond(HttpStatus.CONFLICT, "Someone else is updating this right now. Please try again.");
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
         return respond(HttpStatus.FORBIDDEN, ex.getMessage());
@@ -66,7 +79,8 @@ public class GlobalExceptionHandler {
             com.agriconnect.weather.client.WeatherClient.WeatherLookupException.class
     })
     public ResponseEntity<Map<String, Object>> handleExternalServiceFailure(RuntimeException ex) {
-        log.warn("External service call failed: {}", ex.getMessage());
+        // The cause holds the provider's own message, which is for us and not for the user.
+        log.warn("External service call failed: {}", ex.getMessage(), ex.getCause());
         return respond(HttpStatus.BAD_GATEWAY, ex.getMessage());
     }
 

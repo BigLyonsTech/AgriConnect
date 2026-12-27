@@ -1,5 +1,11 @@
 package com.agriconnect.config;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.AuthenticationException;
+import java.io.IOException;
+import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,7 +17,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -71,7 +76,7 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Without httpBasic/formLogin, Spring Security defaults to a 403 entry
                 // point. Missing/invalid tokens must be 401 so the frontend logs out.
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(SecurityConfig::writeUnauthorized))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/marketplace/listings").permitAll()
@@ -85,5 +90,14 @@ public class SecurityConfig {
                         JwtAuthFilter.class);
 
         return http.build();
+    }
+
+    /** Same JSON shape as GlobalExceptionHandler, which never sees errors raised in the filter chain. */
+    private static void writeUnauthorized(HttpServletRequest request, HttpServletResponse response,
+                                          AuthenticationException ex) throws IOException {
+        response.setStatus(HttpStatus.UNAUTHORIZED.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.getWriter().write("{\"timestamp\":\"" + Instant.now() + "\",\"status\":401,"
+                + "\"error\":\"Unauthorized\",\"message\":\"Your session has expired. Please log in again.\"}");
     }
 }

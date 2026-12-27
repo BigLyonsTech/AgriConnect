@@ -1,5 +1,6 @@
 package com.agriconnect.inventory.service;
 
+import com.agriconnect.common.validation.DateRules;
 import com.agriconnect.common.exception.NotFoundException;
 import com.agriconnect.common.security.SecurityUtils;
 import com.agriconnect.farm.entity.Crop;
@@ -27,6 +28,7 @@ public class YieldService {
     @Transactional
     public YieldRecordResponse create(YieldRecordRequest request) {
         SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
+        DateRules.requireNotFuture(request.getHarvestDate(), "Harvest date");
 
         Crop crop = cropService.getOwnedCrop(request.getCropId());
 

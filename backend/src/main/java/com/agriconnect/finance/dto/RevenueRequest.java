@@ -1,5 +1,6 @@
 package com.agriconnect.finance.dto;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
@@ -12,6 +13,7 @@ public class RevenueRequest {
     @NotNull(message = "Farm id is required")
     private Long farmId;
     @NotBlank(message = "Source is required")
+    @Size(max = 255, message = "Source can have at most 255 characters")
     private String source;
     @NotNull(message = "Amount is required")
     @Positive(message = "Amount must be positive")

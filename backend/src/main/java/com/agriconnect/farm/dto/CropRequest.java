@@ -1,5 +1,6 @@
 package com.agriconnect.farm.dto;
 
+import jakarta.validation.constraints.Size;
 import com.agriconnect.farm.entity.CropStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -12,6 +13,7 @@ public class CropRequest {
     private Long farmId;
 
     @NotBlank(message = "Crop name is required")
+    @Size(max = 255, message = "Crop name can have at most 255 characters")
     private String cropName;
 
     private LocalDate plantingDate;

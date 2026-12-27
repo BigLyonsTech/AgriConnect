@@ -1,5 +1,6 @@
 package com.agriconnect.inventory.dto;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotNull;
@@ -10,9 +11,11 @@ public class InventoryItemRequest {
     private Long farmId;
 
     @NotBlank(message = "Item name is required")
+    @Size(max = 255, message = "Item name can have at most 255 characters")
     private String itemName;
 
     @NotBlank(message = "Category is required")
+    @Size(max = 255, message = "Category can have at most 255 characters")
     private String category;
 
     @NotNull(message = "Quantity is required")

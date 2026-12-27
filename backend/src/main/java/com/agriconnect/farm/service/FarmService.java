@@ -1,5 +1,7 @@
 package com.agriconnect.farm.service;
 
+import com.agriconnect.common.exception.ConflictException;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.agriconnect.common.exception.NotFoundException;
 import com.agriconnect.common.security.SecurityUtils;
 import com.agriconnect.farm.dto.FarmRequest;
@@ -57,7 +59,12 @@ public class FarmService {
     public void delete(Long id) {
         SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
         Farm farm = getOwnedFarm(id);
-        farmRepository.delete(farm);
+        try {
+            farmRepository.delete(farm);
+            farmRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ConflictException("This farm still has crops, livestock, inventory or finance records. Delete those first.");
+        }
     }
 
     /**

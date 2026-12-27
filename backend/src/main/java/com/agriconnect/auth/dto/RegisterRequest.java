@@ -7,17 +7,22 @@ import jakarta.validation.constraints.Size;
 public class RegisterRequest {
 
     @NotBlank(message = "Organization name is required")
+    @Size(max = 255, message = "Organization name can have at most 255 characters")
     private String organizationName;
 
     @NotBlank(message = "Email is required")
     @Email(message = "Email must be valid")
+    @Size(max = 255, message = "Email can have at most 255 characters")
     private String email;
 
     @NotBlank(message = "Password is required")
     @Size(min = 8, message = "Password must be at least 8 characters")
+    // BCrypt ignores everything after 72 bytes.
+    @Size(max = 72, message = "Password can have at most 72 characters")
     private String password;
 
     @NotBlank(message = "Full name is required")
+    @Size(max = 255, message = "Full name can have at most 255 characters")
     private String fullName;
 
     /**

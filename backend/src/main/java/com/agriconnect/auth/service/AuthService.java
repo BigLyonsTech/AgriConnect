@@ -1,5 +1,6 @@
 package com.agriconnect.auth.service;
 
+import java.util.Locale;
 import com.agriconnect.auth.dto.AuthResponse;
 import com.agriconnect.auth.dto.LoginRequest;
 import com.agriconnect.auth.dto.RegisterRequest;
@@ -41,24 +42,29 @@ public class AuthService {
     public AuthResponse register(RegisterRequest request) {
         Role role = resolveRegistrationRole(request.getRole());
 
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String email = request.getEmail().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new IllegalArgumentException("Email already registered");
         }
 
-        String slug = slugify(request.getOrganizationName());
+        String organizationName = request.getOrganizationName().trim();
+        String slug = slugify(organizationName);
+        if (slug.isEmpty()) {
+            throw new IllegalArgumentException("Organization name must contain at least one letter or number");
+        }
         if (organizationRepository.existsBySlug(slug)) {
             throw new IllegalArgumentException("Organization name already taken");
         }
 
         Organization organization = new Organization();
-        organization.setName(request.getOrganizationName());
+        organization.setName(organizationName);
         organization.setSlug(slug);
         organization = organizationRepository.save(organization);
 
         User user = new User();
-        user.setEmail(request.getEmail());
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setFullName(request.getFullName());
+        user.setFullName(request.getFullName().trim());
         user.setRole(role);
         user.setOrganization(organization);
         user = userRepository.save(user);
@@ -70,7 +76,9 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        // Exact match first: old accounts differing only by case kept their original spelling.
         User user = userRepository.findByEmail(request.getEmail())
+                .or(() -> userRepository.findByEmail(request.getEmail().toLowerCase(Locale.ROOT)))
                 .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
@@ -84,9 +92,10 @@ public class AuthService {
                 user.getRole().name(), user.getOrganization().getId(), user.getOrganization().getName());
     }
 
+    /** Keeps letters and digits of any script, so names such as "农场" get a slug of their own. */
     private String slugify(String name) {
-        return name.trim().toLowerCase()
-                .replaceAll("[^a-z0-9]+", "-")
+        return name.trim().toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{M}\\p{N}]+", "-")
                 .replaceAll("(^-|-$)", "");
     }
 
