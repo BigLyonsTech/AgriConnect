@@ -123,7 +123,7 @@ public class DemoService {
         if (!enabled) {
             throw new NotFoundException("Demo is disabled");
         }
-        if (!userRepository.existsByEmail(SELLER_EMAIL)) {
+        if (!userRepository.existsByEmailIgnoreCase(SELLER_EMAIL)) {
             Long seller = createOrgWithUser("Green Valley Co-op (Demo)", "green-valley-co-op-demo",
                     SELLER_EMAIL, "Amina Bello", Role.OWNER);
             Long buyer = createOrgWithUser("Lagos Fresh Market (Demo)", "lagos-fresh-market-demo",

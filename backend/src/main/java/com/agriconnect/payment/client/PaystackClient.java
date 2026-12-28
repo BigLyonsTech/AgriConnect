@@ -27,6 +27,7 @@ import java.time.Duration;
 @Component
 public class PaystackClient {
 
+    private static final String FAILED = "Could not start the payment. Please try again in a few minutes.";
     private static final String BASE_URL = "https://api.paystack.co";
 
     @Value("${app.paystack.secret-key:}")
@@ -41,15 +42,15 @@ public class PaystackClient {
     public record InitResult(String authorizationUrl, String accessCode, String reference) {}
 
     public InitResult initializeTransaction(String email, BigDecimal amountNaira, String reference) {
-        // long, not int: an int overflows above about 21.4 million naira.
-        long amountKobo = amountNaira.movePointRight(2).longValueExact();
-        String body = String.format(
-                "{\"email\":\"%s\",\"amount\":%d,\"reference\":\"%s\"}",
-                email, amountKobo, reference
-        );
+        if (secretKey == null || secretKey.isBlank()) {
+            throw new PaystackException("Payments are not available right now",
+                    new IllegalStateException("PAYSTACK_SECRET_KEY is not set"));
+        }
+        String body = initializeBody(email, amountNaira, reference);
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(BASE_URL + "/transaction/initialize"))
+                .timeout(Duration.ofSeconds(20))
                 .header("Authorization", "Bearer " + secretKey)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -59,9 +60,13 @@ public class PaystackClient {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             JsonNode json = objectMapper.readTree(response.body());
             if (!json.path("status").asBoolean(false)) {
-                throw new PaystackException("Paystack initialization failed: " + json.path("message").asText());
+                throw new PaystackException(FAILED, new IllegalStateException(
+                        "Paystack answered " + response.statusCode() + ": " + json.path("message").asText()));
             }
             JsonNode data = json.path("data");
+            if (data.path("authorization_url").asText().isBlank() || data.path("reference").asText().isBlank()) {
+                throw new PaystackException(FAILED, new IllegalStateException("Paystack reply has no payment link"));
+            }
             return new InitResult(
                     data.path("authorization_url").asText(),
                     data.path("access_code").asText(),
@@ -69,10 +74,21 @@ public class PaystackClient {
             );
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new PaystackException("Could not reach Paystack: " + e.getMessage());
+            throw new PaystackException(FAILED, e);
         } catch (java.io.IOException e) {
-            throw new PaystackException("Could not reach Paystack: " + e.getMessage());
+            throw new PaystackException(FAILED, e);
         }
+    }
+
+    /** Built with Jackson, not string formatting: a valid email address may contain quotes. */
+    String initializeBody(String email, BigDecimal amountNaira, String reference) {
+        // long, not int: an int overflows above about 21.4 million naira.
+        long amountKobo = amountNaira.movePointRight(2).longValueExact();
+        return objectMapper.createObjectNode()
+                .put("email", email)
+                .put("amount", amountKobo)
+                .put("reference", reference)
+                .toString();
     }
 
     /**
@@ -100,8 +116,8 @@ public class PaystackClient {
     }
 
     public static class PaystackException extends RuntimeException {
-        public PaystackException(String message) {
-            super(message);
+        public PaystackException(String message, Throwable cause) {
+            super(message, cause);
         }
     }
 }

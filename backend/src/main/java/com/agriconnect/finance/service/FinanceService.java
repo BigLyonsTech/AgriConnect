@@ -1,5 +1,6 @@
 package com.agriconnect.finance.service;
 
+import com.agriconnect.common.validation.DateRules;
 import com.agriconnect.common.exception.NotFoundException;
 import com.agriconnect.common.security.SecurityUtils;
 import com.agriconnect.farm.entity.Farm;
@@ -34,6 +35,7 @@ public class FinanceService {
     @Transactional
     public ExpenseResponse recordExpense(ExpenseRequest request) {
         SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
+        DateRules.requireNotFuture(request.getDate(), "Date");
         Farm farm = farmService.getOwnedFarm(request.getFarmId());
 
         Expense expense = new Expense();
@@ -50,6 +52,7 @@ public class FinanceService {
     @Transactional
     public RevenueResponse recordRevenue(RevenueRequest request) {
         SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
+        DateRules.requireNotFuture(request.getDate(), "Date");
         Farm farm = farmService.getOwnedFarm(request.getFarmId());
 
         Revenue revenue = new Revenue();

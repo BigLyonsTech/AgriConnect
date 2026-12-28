@@ -1,5 +1,6 @@
 package com.agriconnect.farm.dto;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
@@ -11,8 +12,10 @@ public class LivestockRequest {
     private Long farmId;
 
     @NotBlank(message = "Species is required")
+    @Size(max = 255, message = "Species can have at most 255 characters")
     private String species;
 
+    @Size(max = 255, message = "Breed can have at most 255 characters")
     private String breed;
 
     @NotNull(message = "Quantity is required")
@@ -20,6 +23,7 @@ public class LivestockRequest {
     @Max(value = 1000000, message = "Quantity cannot exceed 1,000,000")
     private Integer quantity;
 
+    @Size(max = 255, message = "Health notes can have at most 255 characters")
     private String healthNotes;
 
     public Long getFarmId() { return farmId; }

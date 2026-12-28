@@ -39,6 +39,18 @@ class PaystackClientTest {
         assertThat(paystackClient.verifyWebhookSignature(tamperedBody, signatureForOriginal)).isFalse();
     }
 
+    /** Also covers amounts above 21.4 million naira, which overflow an int in kobo. */
+    @Test
+    void initializeBody_escapesTheEmail_andHandlesLargeAmounts() throws Exception {
+        String email = "\"x\"@y.com";
+        var json = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(paystackClient.initializeBody(email, new java.math.BigDecimal("9999999999.99"), "agc_1"));
+
+        assertThat(json.get("email").asText()).isEqualTo(email);
+        assertThat(json.get("amount").asLong()).isEqualTo(999_999_999_999L);
+        assertThat(json.get("reference").asText()).isEqualTo("agc_1");
+    }
+
     @Test
     void verifyWebhookSignature_withMissingHeader_returnsFalse() {
         assertThat(paystackClient.verifyWebhookSignature("{}", null)).isFalse();

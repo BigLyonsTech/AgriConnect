@@ -49,7 +49,7 @@ class AuthServiceTest {
     void register_withNewEmailAndOrganization_createsBothAndReturnsToken() {
         RegisterRequest request = new RegisterRequest("Green Valley Farms", "owner@greenvalley.com", "password123", "Ada Lovelace");
 
-        when(userRepository.existsByEmail(request.getEmail())).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase(request.getEmail())).thenReturn(false);
         when(organizationRepository.existsBySlug("green-valley-farms")).thenReturn(false);
         when(organizationRepository.save(any(Organization.class))).thenAnswer(inv -> {
             Organization org = inv.getArgument(0);
@@ -76,7 +76,7 @@ class AuthServiceTest {
 
     @Test
     void register_withAlreadyRegisteredEmail_throwsIllegalArgumentException() {
-        when(userRepository.existsByEmail(anyString())).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase(anyString())).thenReturn(true);
         RegisterRequest request = new RegisterRequest("Some Org", "existing@x.com", "password123", "Name");
 
         assertThatThrownBy(() -> authService.register(request))
@@ -86,7 +86,7 @@ class AuthServiceTest {
 
     @Test
     void register_withDuplicateOrganizationSlug_throwsIllegalArgumentException() {
-        when(userRepository.existsByEmail(anyString())).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase(anyString())).thenReturn(false);
         when(organizationRepository.existsBySlug("green-valley-farms")).thenReturn(true);
         RegisterRequest request = new RegisterRequest("Green Valley Farms", "new@x.com", "password123", "Name");
 
@@ -99,7 +99,7 @@ class AuthServiceTest {
     void register_withBuyerRole_createsBuyerUserAndReturnsBuyerToken() {
         RegisterRequest request = new RegisterRequest("City Market Traders", "buyer@citymarket.com", "password123", "Ama Serwaa", "BUYER");
 
-        when(userRepository.existsByEmail(request.getEmail())).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase(request.getEmail())).thenReturn(false);
         when(organizationRepository.existsBySlug("city-market-traders")).thenReturn(false);
         when(organizationRepository.save(any(Organization.class))).thenAnswer(inv -> {
             Organization org = inv.getArgument(0);

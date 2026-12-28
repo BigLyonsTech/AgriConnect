@@ -1,5 +1,6 @@
 package com.agriconnect.farm.dto;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotNull;
@@ -8,9 +9,11 @@ import jakarta.validation.constraints.Positive;
 public class FarmRequest {
 
     @NotBlank(message = "Farm name is required")
+    @Size(max = 255, message = "Farm name can have at most 255 characters")
     private String name;
 
     @NotBlank(message = "Location is required")
+    @Size(max = 255, message = "Location can have at most 255 characters")
     private String location;
 
     @NotNull(message = "Size in hectares is required")

@@ -1,5 +1,9 @@
 package com.agriconnect.farm.service;
 
+import com.agriconnect.common.validation.DateRules;
+import java.time.LocalDate;
+import com.agriconnect.common.exception.ConflictException;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.agriconnect.common.exception.NotFoundException;
 import com.agriconnect.common.security.SecurityUtils;
 import com.agriconnect.farm.dto.CropRequest;
@@ -26,6 +30,7 @@ public class CropService {
     @Transactional
     public CropResponse create(CropRequest request) {
         SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
+        validateDates(request);
 
         Farm farm = farmService.getOwnedFarm(request.getFarmId());
 
@@ -52,6 +57,7 @@ public class CropService {
     @Transactional
     public CropResponse update(Long id, CropRequest request) {
         SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
+        validateDates(request);
 
         Crop crop = getOwnedCrop(id);
         Farm farm = farmService.getOwnedFarm(request.getFarmId());
@@ -68,7 +74,23 @@ public class CropService {
     @Transactional
     public void delete(Long id) {
         SecurityUtils.requireRole("OWNER", "ADMIN", "FARMER");
-        cropRepository.delete(getOwnedCrop(id));
+        Crop crop = getOwnedCrop(id);
+        try {
+            cropRepository.delete(crop);
+            cropRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ConflictException("This crop still has yield records. Delete those first.");
+        }
+    }
+
+    private static void validateDates(CropRequest request) {
+        LocalDate planted = request.getPlantingDate();
+        LocalDate harvest = request.getExpectedHarvestDate();
+        DateRules.requirePlausible(planted, "Planting date");
+        DateRules.requirePlausible(harvest, "Expected harvest date");
+        if (planted != null && harvest != null && harvest.isBefore(planted)) {
+            throw new IllegalArgumentException("Expected harvest date cannot be before the planting date");
+        }
     }
 
     public Crop getOwnedCrop(Long id) {

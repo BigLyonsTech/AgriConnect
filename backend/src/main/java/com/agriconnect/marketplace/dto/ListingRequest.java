@@ -1,5 +1,6 @@
 package com.agriconnect.marketplace.dto;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
@@ -11,8 +12,10 @@ public class ListingRequest {
     private Long farmId;
 
     @NotBlank(message = "Produce name is required")
+    @Size(max = 255, message = "Produce name can have at most 255 characters")
     private String produceName;
 
+    @Size(max = 255, message = "Description can have at most 255 characters")
     private String description;
 
     @NotNull(message = "Price per unit is required")
@@ -21,6 +24,7 @@ public class ListingRequest {
     private BigDecimal pricePerUnit;
 
     @NotBlank(message = "Unit is required")
+    @Size(max = 255, message = "Unit can have at most 255 characters")
     private String unit;
 
     @NotNull(message = "Quantity available is required")
