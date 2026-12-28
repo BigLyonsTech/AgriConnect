@@ -112,7 +112,7 @@ class OrderLifecycleIT {
     }
 
     @Test
-    void fundsAreReleasedOnlyAfterFulfilment_andOnlyOnce_evenIfPaidTwice() throws Exception {
+    void buyerConfirmsDelivery_onlyAfterFulfilment_andOnlyOnce_evenIfPaidTwice() throws Exception {
         long order = placeOrder(createListing(10), 2);
         EscrowTransaction first = startPayment(order);
         EscrowTransaction second = startPayment(order);
@@ -120,15 +120,20 @@ class OrderLifecycleIT {
         assertThat(orderSeenBySeller(order).get("escrowStatus").asText()).isEqualTo("HELD");
 
         assertThat(act(order, "cancel", buyer).status).isEqualTo(400);
-        assertThat(release(order)).isEqualTo(400);
+        assertThat(confirmDelivery(order, buyer)).isEqualTo(400);
         assertThat(act(order, "fulfill", seller).status).isEqualTo(200);
 
         // The buyer completes a second checkout page for the same order.
         assertThat(pay(second)).isEqualTo(200);
         assertThat(orderSeenBySeller(order).get("status").asText()).isEqualTo("FULFILLED");
 
-        assertThat(release(order)).isEqualTo(204);
-        assertThat(release(order)).isEqualTo(400);
+        // Neither the seller nor an unrelated buyer can release the money.
+        assertThat(confirmDelivery(order, seller)).isEqualTo(403);
+        assertThat(confirmDelivery(order, register("BUYER"))).isEqualTo(403);
+        assertThat(escrowStatus(first)).isEqualTo(EscrowStatus.HELD);
+
+        assertThat(confirmDelivery(order, buyer)).isEqualTo(204);
+        assertThat(confirmDelivery(order, buyer)).isEqualTo(400);
         assertThat(escrowStatus(first)).isEqualTo(EscrowStatus.RELEASED);
         assertThat(escrowStatus(second)).isEqualTo(EscrowStatus.HELD);
         assertThat(orderSeenBySeller(order).get("escrowStatus").asText()).isEqualTo("RELEASED");
@@ -145,7 +150,7 @@ class OrderLifecycleIT {
         JsonNode seen = orderSeenBySeller(order);
         assertThat(seen.get("status").asText()).isEqualTo("CANCELLED");
         assertThat(seen.get("escrowStatus").asText()).isEqualTo("HELD");
-        assertThat(release(order)).isEqualTo(400);
+        assertThat(confirmDelivery(order, buyer)).isEqualTo(400);
     }
 
     private record Response(int status, JsonNode json) {}
@@ -189,8 +194,8 @@ class OrderLifecycleIT {
         return send(post("/api/marketplace/orders/" + order + "/" + action), token);
     }
 
-    private int release(long order) throws Exception {
-        return send(post("/api/payments/orders/" + order + "/release"), seller).status;
+    private int confirmDelivery(long order, String token) throws Exception {
+        return send(post("/api/payments/orders/" + order + "/confirm-delivery"), token).status;
     }
 
     private JsonNode listing(long id) throws Exception {

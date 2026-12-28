@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../features/auth/AuthContext';
 import { cancelOrder, markOrderFulfilled, myOrders, ordersAgainstMyListings } from '../api/marketplaceApi';
-import { initiatePayment, releaseFunds } from '../api/paymentApi';
+import { confirmDelivery, initiatePayment } from '../api/paymentApi';
 import { extractErrorMessage } from '../utils/errors';
 
 const CAN_SELL = ['OWNER', 'ADMIN', 'FARMER'];
@@ -16,6 +16,9 @@ function StatusCell({ order }) {
       {order.status === 'FULFILLED' && order.escrowStatus === 'RELEASED' && (
         <> <span className="badge badge-released">FUNDS RELEASED</span></>
       )}
+      {order.status === 'FULFILLED' && order.escrowStatus === 'HELD' && (
+        <> <span className="badge badge-pending">AWAITING BUYER CONFIRMATION</span></>
+      )}
       {refundDue && <> <span className="badge badge-pending">REFUND DUE</span></>}
     </td>
   );
@@ -27,6 +30,8 @@ export default function OrdersPage() {
   const [asSeller, setAsSeller] = useState([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // Confirming pays the seller and cannot be undone, so it takes a second click.
+  const [confirmingId, setConfirmingId] = useState(null);
 
   const loadBuyer = () => myOrders().then(setAsBuyer).catch(() => {});
   const loadSeller = () => ordersAgainstMyListings().then(setAsSeller).catch(() => {});
@@ -73,16 +78,17 @@ export default function OrdersPage() {
     }
   };
 
-  const handleRelease = async (order) => {
+  const handleConfirmDelivery = async (order) => {
     setError('');
     setNotice('');
+    setConfirmingId(null);
     try {
-      await releaseFunds(order.id);
-      setNotice('Funds released to seller.');
-      loadSeller();
+      await confirmDelivery(order.id);
+      setNotice(`Delivery of order #${order.id} confirmed. The funds were released to the seller.`);
     } catch (err) {
       setError(extractErrorMessage(err));
     }
+    loadBuyer();
   };
 
   return (
@@ -112,6 +118,16 @@ export default function OrdersPage() {
                           <button className="btn-primary-sm" onClick={() => handlePay(order)}>Pay with Paystack</button>
                           <button className="btn-danger-sm" onClick={() => handleCancel(order, loadBuyer)}>Cancel</button>
                         </>
+                      )}
+                      {order.status === 'FULFILLED' && order.escrowStatus === 'HELD' && (
+                        confirmingId === order.id ? (
+                          <>
+                            <button className="btn-primary-sm" onClick={() => handleConfirmDelivery(order)}>Yes, release funds</button>
+                            <button className="btn-danger-sm" onClick={() => setConfirmingId(null)}>Not yet</button>
+                          </>
+                        ) : (
+                          <button className="btn-success-sm" onClick={() => setConfirmingId(order.id)}>Confirm Delivery</button>
+                        )
                       )}
                     </td>
                   </tr>
@@ -143,11 +159,6 @@ export default function OrdersPage() {
                       )}
                       {order.status === 'PAID' && (
                         <button className="btn-primary-sm" onClick={() => handleFulfill(order)}>Mark Fulfilled</button>
-                      )}
-                      {order.status === 'FULFILLED' && order.escrowStatus === 'HELD' && (
-                        <button className="btn-success-sm" onClick={() => handleRelease(order)}>
-                          Release Funds
-                        </button>
                       )}
                     </td>
                   </tr>

@@ -46,7 +46,8 @@ class PaystackWebhookIT {
 
     @Test
     void chargeSuccess_isAppliedOnce_rejectsWrongAmount_andIgnoresReplays() throws Exception {
-        String farmerToken = demoFarmerToken();
+        String farmerToken = demoToken("");
+        String buyerToken = demoToken("?as=buyer");
         Order pending = findOrder(farmerToken, "PENDING_PAYMENT");
 
         EscrowTransaction escrow = new EscrowTransaction();
@@ -67,7 +68,7 @@ class PaystackWebhookIT {
 
         mockMvc.perform(post("/api/marketplace/orders/" + pending.getId() + "/fulfill").header("Authorization", farmerToken))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/payments/orders/" + pending.getId() + "/release").header("Authorization", farmerToken))
+        mockMvc.perform(post("/api/payments/orders/" + pending.getId() + "/confirm-delivery").header("Authorization", buyerToken))
                 .andExpect(status().is2xxSuccessful());
 
         // Paystack retries webhooks: the same event again must not undo the release.
@@ -96,8 +97,8 @@ class PaystackWebhookIT {
                 .header("X-Paystack-Signature", signature).content(body));
     }
 
-    private String demoFarmerToken() throws Exception {
-        String body = mockMvc.perform(post("/api/auth/demo")).andReturn().getResponse().getContentAsString();
+    private String demoToken(String query) throws Exception {
+        String body = mockMvc.perform(post("/api/auth/demo" + query)).andReturn().getResponse().getContentAsString();
         return "Bearer " + objectMapper.readTree(body).get("token").asText();
     }
 

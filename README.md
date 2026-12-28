@@ -26,7 +26,7 @@ Every module from the original project brief is implemented end-to-end
 | Expense & revenue tracking | ✅ | ✅ Finance page with live profit calc |
 | Marketplace (cross-tenant listings) | ✅ | ✅ Marketplace page (browse + sell) |
 | Orders | ✅ | ✅ Orders page |
-| Escrow payments (Paystack) | ✅ (real API client + webhook) | ✅ Pay/fulfill/release flow |
+| Escrow payments (Paystack) | ✅ (real API client + webhook) | ✅ Pay/fulfill/confirm delivery flow |
 | Analytics dashboard | ✅ | ✅ Real numbers on Dashboard |
 
 ## Architecture highlight: two-tier multi-tenancy
@@ -107,7 +107,8 @@ walkthrough and a step-by-step guided tour. **Try as a farmer** and **Try as a
 buyer** open a ready-made demo account with no sign-up (`POST /api/auth/demo`,
 optionally `?as=buyer`). It is seeded on first use with farms, crops,
 livestock, inventory, finance, marketplace listings, and a paid order whose
-escrow is held, so you can go straight to *Mark Fulfilled → Release Funds*.
+escrow is held, so you can go straight to *Mark Fulfilled* as the farmer, then *Confirm
+Delivery* as the buyer.
 Set `app.demo.enabled=false` to turn it off. To refresh the video and tour
 images, see `frontend/public/demo/README.md`.
 
@@ -116,7 +117,8 @@ images, see `frontend/public/demo/README.md`.
 Register an org as OWNER → add a farm → add a crop → check its weather →
 record inventory and an expense → create a marketplace listing → register a
 second org as BUYER (separate browser/incognito) → browse and order the
-listing → pay → back in the OWNER account, mark fulfilled and release funds →
+listing → pay → back in the OWNER account, mark fulfilled → as the BUYER, confirm
+delivery to release the funds →
 check the Dashboard numbers update throughout. This single flow demonstrates
 multi-tenancy, RBAC, CRUD, cross-tenant marketplace logic, external API
 integration, and payments in one pass — the exact "golden workflow" from the
