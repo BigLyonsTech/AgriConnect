@@ -85,7 +85,7 @@ class MarketplaceServiceTest {
         listing.setQuantityAvailable(BigDecimal.valueOf(50));
         listing.setStatus(ListingStatus.ACTIVE);
 
-        when(listingRepository.findById(100L)).thenReturn(Optional.of(listing));
+        when(listingRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(listing));
         when(listingRepository.save(any(Listing.class))).thenAnswer(inv -> inv.getArgument(0));
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
             Order o = inv.getArgument(0);
@@ -117,7 +117,7 @@ class MarketplaceServiceTest {
         listing.setQuantityAvailable(BigDecimal.valueOf(5));
         listing.setStatus(ListingStatus.ACTIVE);
 
-        when(listingRepository.findById(100L)).thenReturn(Optional.of(listing));
+        when(listingRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(listing));
 
         PlaceOrderRequest request = new PlaceOrderRequest();
         request.setListingId(100L);
@@ -139,7 +139,7 @@ class MarketplaceServiceTest {
         listing.setQuantityAvailable(BigDecimal.valueOf(10));
         listing.setStatus(ListingStatus.ACTIVE);
 
-        when(listingRepository.findById(100L)).thenReturn(Optional.of(listing));
+        when(listingRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(listing));
         when(listingRepository.save(any(Listing.class))).thenAnswer(inv -> inv.getArgument(0));
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 

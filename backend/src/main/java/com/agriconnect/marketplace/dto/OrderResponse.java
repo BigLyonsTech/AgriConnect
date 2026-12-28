@@ -1,6 +1,7 @@
 package com.agriconnect.marketplace.dto;
 
 import com.agriconnect.marketplace.entity.Order;
+import com.agriconnect.payment.entity.EscrowStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,9 +14,10 @@ public class OrderResponse {
     private BigDecimal quantity;
     private BigDecimal totalAmount;
     private String status;
+    private String escrowStatus;
     private Instant createdAt;
 
-    public static OrderResponse from(Order order) {
+    public static OrderResponse from(Order order, EscrowStatus escrowStatus) {
         OrderResponse r = new OrderResponse();
         r.id = order.getId();
         r.listingId = order.getListingId();
@@ -24,6 +26,7 @@ public class OrderResponse {
         r.quantity = order.getQuantity();
         r.totalAmount = order.getTotalAmount();
         r.status = order.getStatus().name();
+        r.escrowStatus = escrowStatus == null ? null : escrowStatus.name();
         r.createdAt = order.getCreatedAt();
         return r;
     }
@@ -35,5 +38,7 @@ public class OrderResponse {
     public BigDecimal getQuantity() { return quantity; }
     public BigDecimal getTotalAmount() { return totalAmount; }
     public String getStatus() { return status; }
+    /** Null until the buyer has started a payment. */
+    public String getEscrowStatus() { return escrowStatus; }
     public Instant getCreatedAt() { return createdAt; }
 }
