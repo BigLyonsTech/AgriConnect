@@ -162,7 +162,7 @@ public class EscrowService {
             throw new IllegalArgumentException("The seller has not marked this order as fulfilled yet");
         }
         if (order.getRefundApprovedAt() != null) {
-            throw new IllegalArgumentException("The seller already approved a refund for this order");
+            throw new IllegalArgumentException("A refund was already approved for this order");
         }
         releaseHeldFunds(orderId);
     }
@@ -245,10 +245,43 @@ public class EscrowService {
         order.setRefundApprovedBy(SecurityUtils.currentUserId());
     }
 
+    /**
+     * A platform admin decides a reported problem the two sides could not settle.
+     * Orders without a report stay out of reach, and the reason is stored.
+     */
+    @Transactional
+    public void settleDispute(Long orderId, boolean refundBuyer, String reason) {
+        SecurityUtils.requireRole("PLATFORM_ADMIN");
+        Order order = marketplaceService.getOrderForUpdate(orderId);
+        if (order.getProblemReportedAt() == null) {
+            throw new IllegalArgumentException("The buyer has not reported a problem with this order");
+        }
+        if (order.getRefundApprovedAt() != null) {
+            throw new IllegalArgumentException("A refund was already approved for this order");
+        }
+        Instant now = Instant.now();
+        if (refundBuyer) {
+            heldPayment(orderId);
+            order.setRefundApprovedAt(now);
+            order.setRefundApprovedBy(SecurityUtils.currentUserId());
+        } else {
+            releaseHeldFunds(orderId);
+        }
+        order.setResolvedAt(now);
+        order.setResolvedBy(SecurityUtils.currentUserId());
+        order.setResolutionNote(reason.trim());
+        log.info("Platform admin {} settled order {} for the {}", SecurityUtils.currentUserId(), orderId,
+                refundBuyer ? "buyer" : "seller");
+    }
+
     /** Puts failed refunds back in the queue. RefundService first checks Paystack for an existing refund. */
     @Transactional
     public void retryRefund(Long orderId) {
-        orderOfSellerManager(orderId);
+        if ("PLATFORM_ADMIN".equals(SecurityUtils.currentRole())) {
+            marketplaceService.getOrderForUpdate(orderId);
+        } else {
+            orderOfSellerManager(orderId);
+        }
         List<EscrowTransaction> failed = escrowTransactionRepository.findByOrderIdForUpdate(orderId).stream()
                 .filter(t -> t.getStatus() == EscrowStatus.REFUND_FAILED).toList();
         if (failed.isEmpty()) {

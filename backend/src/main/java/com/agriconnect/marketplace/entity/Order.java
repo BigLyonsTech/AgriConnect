@@ -56,6 +56,17 @@ public class Order {
     @Column(name = "refund_approved_by")
     private Long refundApprovedBy;
 
+    /** Set when a platform admin settled the reported problem. */
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+
+    @Column(name = "resolved_by")
+    private Long resolvedBy;
+
+    /** The admin's reason, shown to both sides. */
+    @Column(name = "resolution_note", length = 1000)
+    private String resolutionNote;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -97,5 +108,11 @@ public class Order {
     public void setRefundApprovedAt(Instant refundApprovedAt) { this.refundApprovedAt = refundApprovedAt; }
     public Long getRefundApprovedBy() { return refundApprovedBy; }
     public void setRefundApprovedBy(Long refundApprovedBy) { this.refundApprovedBy = refundApprovedBy; }
+    public Instant getResolvedAt() { return resolvedAt; }
+    public void setResolvedAt(Instant resolvedAt) { this.resolvedAt = resolvedAt; }
+    public Long getResolvedBy() { return resolvedBy; }
+    public void setResolvedBy(Long resolvedBy) { this.resolvedBy = resolvedBy; }
+    public String getResolutionNote() { return resolutionNote; }
+    public void setResolutionNote(String resolutionNote) { this.resolutionNote = resolutionNote; }
     public Instant getCreatedAt() { return createdAt; }
 }

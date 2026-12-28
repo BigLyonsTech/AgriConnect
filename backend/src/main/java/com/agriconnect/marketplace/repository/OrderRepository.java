@@ -26,6 +26,17 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
               and not exists (select 1 from EscrowTransaction e where e.orderId = o.id and e.status = 'RELEASED')""")
     List<Long> findIdsDueForRelease(@Param("cutoff") Instant cutoff);
 
+    /** What a platform admin sees: open disputes, failed refunds, and what was settled before. */
+    @Query("""
+            select o from Order o
+            where o.resolvedAt is not null
+               or (o.problemReportedAt is not null and o.refundApprovedAt is null
+                   and exists (select 1 from EscrowTransaction e where e.orderId = o.id and e.status = 'HELD')
+                   and not exists (select 1 from EscrowTransaction e where e.orderId = o.id and e.status = 'RELEASED'))
+               or exists (select 1 from EscrowTransaction e where e.orderId = o.id and e.status = 'REFUND_FAILED')
+            order by o.id desc""")
+    List<Order> findForPlatformAdmin();
+
     List<Order> findByBuyerOrganizationId(Long buyerOrganizationId);
     List<Order> findBySellerOrganizationId(Long sellerOrganizationId);
     long countBySellerOrganizationIdAndStatus(Long sellerOrganizationId, OrderStatus status);
