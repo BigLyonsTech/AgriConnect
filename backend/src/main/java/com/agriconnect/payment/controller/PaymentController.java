@@ -2,6 +2,7 @@ package com.agriconnect.payment.controller;
 
 import com.agriconnect.payment.dto.EscrowInitiateRequest;
 import com.agriconnect.payment.dto.EscrowInitiateResponse;
+import com.agriconnect.payment.dto.ReportProblemRequest;
 import com.agriconnect.payment.service.EscrowService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +39,27 @@ public class PaymentController {
     @PostMapping("/orders/{orderId}/confirm-delivery")
     public ResponseEntity<Void> confirmDelivery(@PathVariable Long orderId) {
         escrowService.confirmDelivery(orderId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Buyer only: stops the automatic release until the buyer confirms or the seller refunds. */
+    @PostMapping("/orders/{orderId}/report-problem")
+    public ResponseEntity<Void> reportProblem(@PathVariable Long orderId, @Valid @RequestBody ReportProblemRequest request) {
+        escrowService.reportProblem(orderId, request.getDescription());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Seller's owner or admin only: agrees to refund an order the buyer reported. */
+    @PostMapping("/orders/{orderId}/approve-refund")
+    public ResponseEntity<Void> approveRefund(@PathVariable Long orderId) {
+        escrowService.approveRefund(orderId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Seller's owner or admin only: tries a failed refund again. */
+    @PostMapping("/orders/{orderId}/retry-refund")
+    public ResponseEntity<Void> retryRefund(@PathVariable Long orderId) {
+        escrowService.retryRefund(orderId);
         return ResponseEntity.noContent().build();
     }
 }

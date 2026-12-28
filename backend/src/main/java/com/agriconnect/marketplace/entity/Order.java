@@ -39,6 +39,23 @@ public class Order {
     @Column(nullable = false)
     private OrderStatus status;
 
+    @Column(name = "fulfilled_at")
+    private Instant fulfilledAt;
+
+    /** Set once the buyer reports a problem; stops the automatic release. */
+    @Column(name = "problem_reported_at")
+    private Instant problemReportedAt;
+
+    @Column(name = "problem_description", length = 1000)
+    private String problemDescription;
+
+    @Column(name = "refund_approved_at")
+    private Instant refundApprovedAt;
+
+    /** The user who approved the refund, kept as an audit trail. */
+    @Column(name = "refund_approved_by")
+    private Long refundApprovedBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -70,5 +87,15 @@ public class Order {
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
     public OrderStatus getStatus() { return status; }
     public void setStatus(OrderStatus status) { this.status = status; }
+    public Instant getFulfilledAt() { return fulfilledAt; }
+    public void setFulfilledAt(Instant fulfilledAt) { this.fulfilledAt = fulfilledAt; }
+    public Instant getProblemReportedAt() { return problemReportedAt; }
+    public void setProblemReportedAt(Instant problemReportedAt) { this.problemReportedAt = problemReportedAt; }
+    public String getProblemDescription() { return problemDescription; }
+    public void setProblemDescription(String problemDescription) { this.problemDescription = problemDescription; }
+    public Instant getRefundApprovedAt() { return refundApprovedAt; }
+    public void setRefundApprovedAt(Instant refundApprovedAt) { this.refundApprovedAt = refundApprovedAt; }
+    public Long getRefundApprovedBy() { return refundApprovedBy; }
+    public void setRefundApprovedBy(Long refundApprovedBy) { this.refundApprovedBy = refundApprovedBy; }
     public Instant getCreatedAt() { return createdAt; }
 }
