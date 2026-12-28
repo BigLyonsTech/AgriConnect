@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { extractErrorMessage } from '../../utils/errors';
+import { extractErrorMessage, extractFieldErrors } from '../../utils/errors';
 import ThemeToggle from '../../components/ThemeToggle';
 import '../../styles/auth.css';
 
@@ -17,6 +17,7 @@ export default function RegisterPage() {
     role: 'OWNER',
   });
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (event) => {
@@ -26,12 +27,17 @@ export default function RegisterPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    setFieldErrors({});
     setSubmitting(true);
     try {
       await register(form);
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not create your account.'));
+      const invalid = extractFieldErrors(err);
+      setFieldErrors(invalid);
+      setError(Object.keys(invalid).length > 0
+        ? 'Please check the highlighted fields.'
+        : extractErrorMessage(err, 'Could not create your account.'));
     } finally {
       setSubmitting(false);
     }
@@ -49,9 +55,9 @@ export default function RegisterPage() {
           Register a farm or cooperative to sell produce, or a buyer account to purchase from the marketplace.
         </p>
 
-        {error && <div className="auth-error">{error}</div>}
+        {error && <div className="auth-error" role="alert">{error}</div>}
 
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit}>
           <fieldset className="auth-role-group">
             <legend>I want to join as…</legend>
             <label className={`auth-role-option ${form.role === 'OWNER' ? 'selected' : ''}`}>
@@ -88,10 +94,14 @@ export default function RegisterPage() {
             name="organizationName"
             type="text"
             required
+            maxLength={255}
+            aria-invalid={Boolean(fieldErrors.organizationName)}
             value={form.organizationName}
             onChange={handleChange}
             placeholder="Sunrise Cooperative"
           />
+
+          {fieldErrors.organizationName && <span className="field-error">{fieldErrors.organizationName}</span>}
 
           <label htmlFor="fullName">Your full name</label>
           <input
@@ -99,10 +109,14 @@ export default function RegisterPage() {
             name="fullName"
             type="text"
             required
+            maxLength={255}
+            aria-invalid={Boolean(fieldErrors.fullName)}
             value={form.fullName}
             onChange={handleChange}
             placeholder="Kwame Mensah"
           />
+
+          {fieldErrors.fullName && <span className="field-error">{fieldErrors.fullName}</span>}
 
           <label htmlFor="email">Email</label>
           <input
@@ -111,9 +125,13 @@ export default function RegisterPage() {
             type="email"
             autoComplete="email"
             required
+            maxLength={255}
+            aria-invalid={Boolean(fieldErrors.email)}
             value={form.email}
             onChange={handleChange}
           />
+
+          {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
 
           <label htmlFor="password">Password</label>
           <input
@@ -123,10 +141,13 @@ export default function RegisterPage() {
             autoComplete="new-password"
             required
             minLength={8}
+            maxLength={72}
+            aria-invalid={Boolean(fieldErrors.password)}
             value={form.password}
             onChange={handleChange}
           />
           <span className="auth-hint">At least 8 characters.</span>
+          {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
 
           <button type="submit" className="auth-submit" disabled={submitting}>
             {submitting ? 'Creating account…' : 'Create Account'}

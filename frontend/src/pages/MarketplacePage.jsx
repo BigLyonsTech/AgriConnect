@@ -1,91 +1,75 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import AppLayout from '../components/AppLayout';
+import ConfirmButton from '../components/ConfirmButton';
+import Field from '../components/Field';
+import { ActionMessage, ListStatus } from '../components/Feedback';
 import { useAuth } from '../features/auth/AuthContext';
 import { listFarms } from '../api/farmApi';
 import { browseListings, closeListing, createListing, myListings, placeOrder } from '../api/marketplaceApi';
-import { extractErrorMessage } from '../utils/errors';
+import { useAction } from '../hooks/useAction';
+import { useList } from '../hooks/useList';
+import { CAN_SELL } from '../utils/roles';
 
-const CAN_SELL = ['OWNER', 'ADMIN', 'FARMER'];
+const EMPTY_LISTING = { farmId: '', produceName: '', description: '', pricePerUnit: '', unit: 'kg', quantityAvailable: '' };
+const loadFarms = () => listFarms();
 
 export default function MarketplacePage() {
   const { user } = useAuth();
+  const canSell = CAN_SELL.includes(user?.role);
   const [tab, setTab] = useState('browse');
-  const [farms, setFarms] = useState([]);
-  const [active, setActive] = useState([]);
-  const [mine, setMine] = useState([]);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const farms = useList(loadFarms, canSell);
+  const active = useList(browseListings);
+  const mine = useList(myListings, canSell);
+  const create = useAction();
+  const rowAction = useAction();
 
-  const [listingForm, setListingForm] = useState({ farmId: '', produceName: '', description: '', pricePerUnit: '', unit: 'kg', quantityAvailable: '' });
+  const [listingForm, setListingForm] = useState(EMPTY_LISTING);
   const [orderQuantities, setOrderQuantities] = useState({});
-
-  const loadBrowse = () => browseListings().then(setActive).catch((err) => setError(extractErrorMessage(err)));
-  const loadMine = () => myListings().then(setMine).catch((err) => setError(extractErrorMessage(err)));
-
-  useEffect(() => {
-    loadBrowse();
-    if (CAN_SELL.includes(user?.role)) {
-      listFarms().then(setFarms).catch(() => {});
-      loadMine();
-    }
-  }, [user?.role]);
 
   const handleCreateListing = async (e) => {
     e.preventDefault();
-    setError('');
-    try {
-      await createListing({
-        ...listingForm,
-        farmId: listingForm.farmId ? Number(listingForm.farmId) : null,
-        pricePerUnit: Number(listingForm.pricePerUnit),
-        quantityAvailable: Number(listingForm.quantityAvailable),
-      });
-      setListingForm({ farmId: '', produceName: '', description: '', pricePerUnit: '', unit: 'kg', quantityAvailable: '' });
-      loadMine();
-      loadBrowse();
-    } catch (err) {
-      setError(extractErrorMessage(err));
+    const payload = {
+      ...listingForm,
+      farmId: listingForm.farmId ? Number(listingForm.farmId) : null,
+      pricePerUnit: Number(listingForm.pricePerUnit),
+      quantityAvailable: Number(listingForm.quantityAvailable),
+    };
+    if (await create.run(() => createListing(payload), { success: 'Listing created.' })) {
+      setListingForm(EMPTY_LISTING);
+      mine.reload();
+      active.reload();
     }
   };
 
   const handleClose = async (id) => {
-    try {
-      await closeListing(id);
-      loadMine();
-      loadBrowse();
-    } catch (err) {
-      setError(extractErrorMessage(err));
+    if (await rowAction.run(() => closeListing(id), { key: id })) {
+      mine.reload();
+      active.reload();
     }
   };
 
-  const handlePlaceOrder = async (listing) => {
-    setError('');
-    setNotice('');
-    const quantity = Number(orderQuantities[listing.id] || 0);
-    if (!quantity || quantity <= 0) {
-      setError('Enter a quantity to order first.');
-      return;
-    }
-    try {
-      await placeOrder({ listingId: listing.id, quantity });
-      setNotice(`Order placed for ${quantity} ${listing.unit} of ${listing.produceName}. Check the Orders tab to pay.`);
-      loadBrowse();
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    }
+  const handlePlaceOrder = async (e, listing) => {
+    e.preventDefault();
+    const quantity = Number(orderQuantities[listing.id]);
+    const ordered = await rowAction.run(() => placeOrder({ listingId: listing.id, quantity }), {
+      key: listing.id,
+      success: `Order placed for ${quantity} ${listing.unit} of ${listing.produceName}. Check the Orders tab to pay.`,
+    });
+    if (ordered) setOrderQuantities((p) => ({ ...p, [listing.id]: '' }));
+    // Also after a failure: the stock may have changed since the page loaded.
+    active.reload();
   };
 
   return (
     <AppLayout>
       <div className="page-header"><h1>Marketplace</h1></div>
-      {error && <div className="page-error">{error}</div>}
-      {notice && <div className="page-notice">{notice}</div>}
+      <ActionMessage action={rowAction} />
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
         <button className={'btn-primary-sm' + (tab !== 'browse' ? ' btn-outline-sm' : '')} onClick={() => setTab('browse')}>
           Browse
         </button>
-        {CAN_SELL.includes(user?.role) && (
+        {canSell && (
           <button className={'btn-primary-sm' + (tab !== 'mine' ? ' btn-outline-sm' : '')} onClick={() => setTab('mine')}>
             My Listings
           </button>
@@ -93,13 +77,13 @@ export default function MarketplacePage() {
       </div>
 
       {tab === 'browse' && (
-        active.length === 0 ? (
-          <p className="page-empty">No active listings right now.</p>
-        ) : (
+        <>
+          <ListStatus list={active} empty="No active listings right now." />
+          {active.items.length > 0 && (
           <table className="data-table">
             <thead><tr><th>Produce</th><th>Price</th><th>Available</th><th>Order</th></tr></thead>
             <tbody>
-              {active.map((listing) => (
+              {active.items.map((listing) => (
                 <tr key={listing.id}>
                   <td>
                     <strong>{listing.produceName}</strong>
@@ -109,17 +93,23 @@ export default function MarketplacePage() {
                   <td>{listing.quantityAvailable} {listing.unit}</td>
                   <td>
                     {user?.role === 'BUYER' ? (
-                      <div style={{ display: 'flex', gap: 6 }}>
+                      <form style={{ display: 'flex', gap: 6 }} onSubmit={(e) => handlePlaceOrder(e, listing)}>
                         <input
                           type="number"
-                          min="1"
+                          min="0.01"
+                          max={listing.quantityAvailable}
+                          step="0.01"
+                          required
+                          aria-label={`Quantity of ${listing.produceName} in ${listing.unit}`}
                           placeholder="Qty"
                           style={{ width: 70, padding: '6px 8px', border: '1px solid var(--line)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text)' }}
                           value={orderQuantities[listing.id] || ''}
                           onChange={(e) => setOrderQuantities((p) => ({ ...p, [listing.id]: e.target.value }))}
                         />
-                        <button className="btn-primary-sm" onClick={() => handlePlaceOrder(listing)}>Order</button>
-                      </div>
+                        <button type="submit" className="btn-primary-sm" disabled={rowAction.busy !== null}>
+                          {rowAction.busy === listing.id ? 'Ordering…' : 'Order'}
+                        </button>
+                      </form>
                     ) : (
                       <span style={{ fontSize: 12, color: 'var(--subtle)' }}>Only BUYER accounts can order</span>
                     )}
@@ -128,54 +118,51 @@ export default function MarketplacePage() {
               ))}
             </tbody>
           </table>
-        )
+          )}
+        </>
       )}
 
-      {tab === 'mine' && CAN_SELL.includes(user?.role) && (
+      {tab === 'mine' && canSell && (
         <>
           <div className="form-card">
             <h3>Create a listing</h3>
+            <ActionMessage action={create} />
             <form onSubmit={handleCreateListing}>
               <div className="form-grid">
-                <label>
-                  Farm (optional)
+                <Field label="Farm (optional)" error={create.fieldErrors.farmId}>
                   <select value={listingForm.farmId} onChange={(e) => setListingForm((p) => ({ ...p, farmId: e.target.value }))}>
                     <option value="">None</option>
-                    {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                    {farms.items.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                   </select>
-                </label>
-                <label>
-                  Produce name
-                  <input value={listingForm.produceName} onChange={(e) => setListingForm((p) => ({ ...p, produceName: e.target.value }))} required placeholder="Tomatoes" />
-                </label>
-                <label>
-                  Price per unit (₦)
-                  <input type="number" step="0.01" value={listingForm.pricePerUnit} onChange={(e) => setListingForm((p) => ({ ...p, pricePerUnit: e.target.value }))} required />
-                </label>
-                <label>
-                  Unit
-                  <input value={listingForm.unit} onChange={(e) => setListingForm((p) => ({ ...p, unit: e.target.value }))} required placeholder="kg" />
-                </label>
-                <label>
-                  Quantity available
-                  <input type="number" step="0.1" value={listingForm.quantityAvailable} onChange={(e) => setListingForm((p) => ({ ...p, quantityAvailable: e.target.value }))} required />
-                </label>
-                <label>
-                  Description
-                  <input value={listingForm.description} onChange={(e) => setListingForm((p) => ({ ...p, description: e.target.value }))} placeholder="Optional" />
-                </label>
+                </Field>
+                <Field label="Produce name" error={create.fieldErrors.produceName}>
+                  <input maxLength={255} value={listingForm.produceName} onChange={(e) => setListingForm((p) => ({ ...p, produceName: e.target.value }))} required placeholder="Tomatoes" />
+                </Field>
+                <Field label="Price per unit (₦)" error={create.fieldErrors.pricePerUnit}>
+                  <input type="number" min="0.01" max="9999999999.99" step="0.01" value={listingForm.pricePerUnit} onChange={(e) => setListingForm((p) => ({ ...p, pricePerUnit: e.target.value }))} required />
+                </Field>
+                <Field label="Unit" error={create.fieldErrors.unit}>
+                  <input maxLength={255} value={listingForm.unit} onChange={(e) => setListingForm((p) => ({ ...p, unit: e.target.value }))} required placeholder="kg" />
+                </Field>
+                <Field label="Quantity available" error={create.fieldErrors.quantityAvailable}>
+                  <input type="number" min="0.01" max="9999999999.99" step="0.01" value={listingForm.quantityAvailable} onChange={(e) => setListingForm((p) => ({ ...p, quantityAvailable: e.target.value }))} required />
+                </Field>
+                <Field label="Description" error={create.fieldErrors.description}>
+                  <input maxLength={255} value={listingForm.description} onChange={(e) => setListingForm((p) => ({ ...p, description: e.target.value }))} placeholder="Optional" />
+                </Field>
               </div>
-              <button type="submit" className="btn-primary-sm">Create Listing</button>
+              <button type="submit" className="btn-primary-sm" disabled={create.busy !== null}>
+                {create.busy !== null ? 'Creating…' : 'Create Listing'}
+              </button>
             </form>
           </div>
 
-          {mine.length === 0 ? (
-            <p className="page-empty">You haven't listed anything yet.</p>
-          ) : (
+          <ListStatus list={mine} empty="You haven't listed anything yet." />
+          {mine.items.length > 0 && (
             <table className="data-table">
               <thead><tr><th>Produce</th><th>Price</th><th>Available</th><th>Status</th><th></th></tr></thead>
               <tbody>
-                {mine.map((listing) => (
+                {mine.items.map((listing) => (
                   <tr key={listing.id}>
                     <td>{listing.produceName}</td>
                     <td>₦{Number(listing.pricePerUnit).toLocaleString()} / {listing.unit}</td>
@@ -183,7 +170,7 @@ export default function MarketplacePage() {
                     <td><span className={`badge badge-${listing.status.toLowerCase()}`}>{listing.status}</span></td>
                     <td>
                       {listing.status === 'ACTIVE' && (
-                        <button className="btn-danger-sm" onClick={() => handleClose(listing.id)}>Close</button>
+                        <ConfirmButton disabled={rowAction.busy !== null} busy={rowAction.busy === listing.id} onConfirm={() => handleClose(listing.id)}>Close</ConfirmButton>
                       )}
                     </td>
                   </tr>

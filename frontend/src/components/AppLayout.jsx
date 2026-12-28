@@ -1,15 +1,16 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthContext';
+import { CAN_SELL } from '../utils/roles';
 import ResetDemoButton from './ResetDemoButton';
 import ThemeToggle from './ThemeToggle';
 import '../styles/applayout.css';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard' },
-  { to: '/farms', label: 'Farms' },
-  { to: '/crops-livestock', label: 'Crops & Livestock' },
-  { to: '/inventory', label: 'Inventory' },
-  { to: '/finance', label: 'Finance' },
+  { to: '/farms', label: 'Farms', roles: CAN_SELL },
+  { to: '/crops-livestock', label: 'Crops & Livestock', roles: CAN_SELL },
+  { to: '/inventory', label: 'Inventory', roles: CAN_SELL },
+  { to: '/finance', label: 'Finance', roles: CAN_SELL },
   { to: '/marketplace', label: 'Marketplace' },
   { to: '/orders', label: 'Orders' },
 ];
@@ -24,7 +25,7 @@ export default function AppLayout({ children }) {
           🌱 Agri<span>Connect</span>
         </div>
         <nav className="app-nav">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(user?.role)).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
