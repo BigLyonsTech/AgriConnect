@@ -144,6 +144,7 @@ Or the whole stack from the project root: `docker-compose up --build`.
 Flyway owns the schema (`src/main/resources/db/migration`); Hibernate runs with
 `ddl-auto: validate` and refuses to start if an entity and the tables disagree.
 The tests build their H2 schema from the same migrations, so drift fails CI.
+CI runs the whole suite twice: on H2 and on PostgreSQL 16.
 
 - To change the schema, add a new `V<n>__<description>.sql`. Never edit a
   migration that has already been applied anywhere: Flyway checksums them.
