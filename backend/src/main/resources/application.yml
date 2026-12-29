@@ -40,6 +40,10 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
   paystack:
     secret-key: ${PAYSTACK_SECRET_KEY:}
+  platform-admin:
+    # Created at startup if both are set. The password is only used to create the account.
+    email: ${PLATFORM_ADMIN_EMAIL:}
+    password: ${PLATFORM_ADMIN_PASSWORD:}
   escrow:
     # Days after fulfilment until the funds go to the seller, unless the buyer reports a problem.
     auto-release-days: 7

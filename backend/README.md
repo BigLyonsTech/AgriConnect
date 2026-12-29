@@ -63,16 +63,17 @@ PENDING_PAYMENT --payment webhook--> PAID --seller fulfils--> FULFILLED --buyer 
   fulfilment. It is released only once, and the seller can never do it.
 - "Report a problem" stops the automatic release. The funds then stay `HELD`
   until the buyer confirms delivery or the seller's `OWNER`/`ADMIN` approves a
-  refund. If the two never agree, an operator has to settle it: there is no
-  platform-admin role yet.
+  refund. If the two never agree, a platform admin settles it for either side.
+  They must give a reason, which both sides see, and can only act on orders
+  with a reported problem.
 
 ### Refunds
 
 | Case | Who decides |
 |---|---|
 | Payment on a cancelled order, or a second payment for the same order | Automatic |
-| Buyer reported a problem | The seller's `OWNER`/`ADMIN` approves (the approver is stored) |
-| Refund refused by Paystack or with an unclear outcome (`REFUND_FAILED`) | The seller's `OWNER`/`ADMIN` retries; the reason is in `escrow_transactions.refund_note` |
+| Buyer reported a problem | The seller's `OWNER`/`ADMIN` or a platform admin approves (the approver is stored) |
+| Refund refused by Paystack or with an unclear outcome (`REFUND_FAILED`) | The seller's `OWNER`/`ADMIN` or a platform admin retries; the reason is in `escrow_transactions.refund_note` |
 
 `RefundService` sends refunds every 5 minutes: `HELD` → `REFUND_PENDING` →
 `REFUNDED`. Before sending, it looks for an existing refund at Paystack, and it
@@ -82,10 +83,15 @@ off both the automatic release and the refunds.
 
 ## Role-based access
 
-Four roles: `OWNER`, `ADMIN`, `FARMER`, `BUYER`. `SecurityUtils.requireRole(...)`
+Four roles inside an organization: `OWNER`, `ADMIN`, `FARMER`, `BUYER`. `SecurityUtils.requireRole(...)`
 guards mutating operations — e.g. only `OWNER`/`ADMIN`/`FARMER` can create a
 farm or a listing; only `BUYER` can place an order. Violations return `403`
 via `GlobalExceptionHandler`.
+
+`PLATFORM_ADMIN` stands outside the organizations and only settles disputes.
+It cannot be chosen at sign-up: `PlatformAdminSetup` creates the account at
+startup from `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD`, and never
+promotes an existing account.
 
 ## API surface
 
@@ -102,6 +108,7 @@ via `GlobalExceptionHandler`.
 | Marketplace | `GET /api/marketplace/listings` (public), `POST .../listings`, `GET .../listings/mine`, `DELETE .../listings/{id}` |
 | Orders | `POST /api/marketplace/orders`, `GET .../orders/mine`, `GET .../orders/against-my-listings`, `POST .../orders/{id}/fulfill`, `POST .../orders/{id}/cancel` |
 | Payments | `POST /api/payments/initiate`, `POST /api/payments/webhook` (public), `POST /api/payments/orders/{id}/confirm-delivery`, `POST .../report-problem`, `POST .../approve-refund`, `POST .../retry-refund` |
+| Disputes (platform admin) | `GET /api/admin/disputes`, `POST /api/admin/disputes/{orderId}/settle` |
 | Analytics | `GET /api/analytics/dashboard` |
 
 ## External services (need real keys to actually work)
@@ -137,6 +144,7 @@ Or the whole stack from the project root: `docker-compose up --build`.
 Flyway owns the schema (`src/main/resources/db/migration`); Hibernate runs with
 `ddl-auto: validate` and refuses to start if an entity and the tables disagree.
 The tests build their H2 schema from the same migrations, so drift fails CI.
+CI runs the whole suite twice: on H2 and on PostgreSQL 16.
 
 - To change the schema, add a new `V<n>__<description>.sql`. Never edit a
   migration that has already been applied anywhere: Flyway checksums them.
@@ -159,6 +167,7 @@ mvn clean test
 | `MarketplaceServiceTest` | Listing creation, order total calculation, insufficient-stock rejection, sold-out transition |
 | `OrderLifecycleIT` | Concurrent orders never oversell, cancel restores stock, only the buyer can release funds and only after fulfilment, late and duplicate payments |
 | `ReleaseAndRefundIT` | Automatic release after 7 days, reported problems, automatic and approved refunds, lost replies and refusals from Paystack (local stand-in) |
+| `PlatformAdminIT` | Admin account creation, access rules, settling a dispute either way |
 | `PaystackClientTest` | HMAC-SHA512 webhook signature verification (valid / tampered / missing) |
 | `AnalyticsServiceTest` | Cross-module aggregation and net-profit math |
 

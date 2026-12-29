@@ -56,7 +56,7 @@ public class PaymentController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Seller's owner or admin only: tries a failed refund again. */
+    /** Seller's owner or admin, or a platform admin: tries a failed refund again. */
     @PostMapping("/orders/{orderId}/retry-refund")
     public ResponseEntity<Void> retryRefund(@PathVariable Long orderId) {
         escrowService.retryRefund(orderId);

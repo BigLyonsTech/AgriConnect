@@ -21,6 +21,7 @@ public class OrderResponse {
     private String problemDescription;
     private boolean refundApproved;
     private boolean refundFailed;
+    private String resolutionNote;
     private Instant createdAt;
 
     public static OrderResponse from(Order order, EscrowStatus escrowStatus, boolean refundFailed, int autoReleaseDays) {
@@ -40,6 +41,7 @@ public class OrderResponse {
         r.problemDescription = order.getProblemDescription();
         r.refundApproved = order.getRefundApprovedAt() != null;
         r.refundFailed = refundFailed;
+        r.resolutionNote = order.getResolutionNote();
         r.createdAt = order.getCreatedAt();
         return r;
     }
@@ -60,5 +62,7 @@ public class OrderResponse {
     public boolean isRefundApproved() { return refundApproved; }
     /** Any payment of this order, including a duplicate that escrowStatus does not show. */
     public boolean isRefundFailed() { return refundFailed; }
+    /** Why a platform admin settled the order the way they did; null if none had to. */
+    public String getResolutionNote() { return resolutionNote; }
     public Instant getCreatedAt() { return createdAt; }
 }

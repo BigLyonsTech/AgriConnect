@@ -36,6 +36,7 @@ function StatusCell({ order }) {
         </div>
       )}
       {reported && <div className="cell-note">Reported problem: {order.problemDescription}</div>}
+      {order.resolutionNote && <div className="cell-note">AgriConnect's decision: {order.resolutionNote}</div>}
     </td>
   );
 }

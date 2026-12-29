@@ -4,5 +4,7 @@ public enum Role {
     OWNER,
     ADMIN,
     FARMER,
-    BUYER
+    BUYER,
+    /** Runs the platform itself and settles disputes. Created only by PlatformAdminSetup. */
+    PLATFORM_ADMIN
 }
