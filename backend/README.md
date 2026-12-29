@@ -51,17 +51,34 @@ isolates private operational data, not the public surface built on top of it.**
 ## Order lifecycle
 
 ```
-PENDING_PAYMENT --payment webhook--> PAID --seller fulfils--> FULFILLED --buyer confirms delivery--> escrow RELEASED
+PENDING_PAYMENT --payment webhook--> PAID --seller fulfils--> FULFILLED --buyer confirms, or 7 days pass--> escrow RELEASED
+                                                                                       \--buyer reports a problem, seller approves--> escrow REFUNDED
        \--buyer or seller cancels--> CANCELLED (stock returns to the listing)
 ```
 
 - Placing, cancelling and closing lock the listing row, so concurrent orders
   cannot oversell it. Every order status change locks the order row.
-- Only the buyer can release escrow, by confirming delivery of a `FULFILLED`
-  order, and only once. There is no timeout or dispute flow yet: if the buyer
-  never confirms, the funds stay `HELD`.
-- A payment that arrives for a cancelled or already paid order is recorded as
-  `HELD` and logged as `Refund needed`; refunding it is a manual step.
+- The buyer releases escrow by confirming delivery of a `FULFILLED` order. If
+  they do nothing, it is released `app.escrow.auto-release-days` (7) days after
+  fulfilment. It is released only once, and the seller can never do it.
+- "Report a problem" stops the automatic release. The funds then stay `HELD`
+  until the buyer confirms delivery or the seller's `OWNER`/`ADMIN` approves a
+  refund. If the two never agree, an operator has to settle it: there is no
+  platform-admin role yet.
+
+### Refunds
+
+| Case | Who decides |
+|---|---|
+| Payment on a cancelled order, or a second payment for the same order | Automatic |
+| Buyer reported a problem | The seller's `OWNER`/`ADMIN` approves (the approver is stored) |
+| Refund refused by Paystack or with an unclear outcome (`REFUND_FAILED`) | The seller's `OWNER`/`ADMIN` retries; the reason is in `escrow_transactions.refund_note` |
+
+`RefundService` sends refunds every 5 minutes: `HELD` → `REFUND_PENDING` →
+`REFUNDED`. Before sending, it looks for an existing refund at Paystack, and it
+never resends by itself after an unclear answer. Without `PAYSTACK_SECRET_KEY`
+nothing is sent and the money stays `HELD`. `ESCROW_JOBS_ENABLED=false` turns
+off both the automatic release and the refunds.
 
 ## Role-based access
 
@@ -84,7 +101,7 @@ via `GlobalExceptionHandler`.
 | Finance | `GET/POST /api/finance/expenses`, `GET/POST /api/finance/revenues`, `DELETE .../{id}` |
 | Marketplace | `GET /api/marketplace/listings` (public), `POST .../listings`, `GET .../listings/mine`, `DELETE .../listings/{id}` |
 | Orders | `POST /api/marketplace/orders`, `GET .../orders/mine`, `GET .../orders/against-my-listings`, `POST .../orders/{id}/fulfill`, `POST .../orders/{id}/cancel` |
-| Payments | `POST /api/payments/initiate`, `POST /api/payments/webhook` (public), `POST /api/payments/orders/{id}/confirm-delivery` |
+| Payments | `POST /api/payments/initiate`, `POST /api/payments/webhook` (public), `POST /api/payments/orders/{id}/confirm-delivery`, `POST .../report-problem`, `POST .../approve-refund`, `POST .../retry-refund` |
 | Analytics | `GET /api/analytics/dashboard` |
 
 ## External services (need real keys to actually work)
@@ -141,6 +158,7 @@ mvn clean test
 | `FarmServiceTest` | Role-guarded create, rejection for wrong role, not-found lookup |
 | `MarketplaceServiceTest` | Listing creation, order total calculation, insufficient-stock rejection, sold-out transition |
 | `OrderLifecycleIT` | Concurrent orders never oversell, cancel restores stock, only the buyer can release funds and only after fulfilment, late and duplicate payments |
+| `ReleaseAndRefundIT` | Automatic release after 7 days, reported problems, automatic and approved refunds, lost replies and refusals from Paystack (local stand-in) |
 | `PaystackClientTest` | HMAC-SHA512 webhook signature verification (valid / tampered / missing) |
 | `AnalyticsServiceTest` | Cross-module aggregation and net-profit math |
 

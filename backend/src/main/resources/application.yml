@@ -40,6 +40,11 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
   paystack:
     secret-key: ${PAYSTACK_SECRET_KEY:}
+  escrow:
+    # Days after fulfilment until the funds go to the seller, unless the buyer reports a problem.
+    auto-release-days: 7
+    # The scheduled work: automatic release and sending refunds.
+    jobs-enabled: ${ESCROW_JOBS_ENABLED:true}
   weather:
     api-key: ${WEATHER_API_KEY:}
 

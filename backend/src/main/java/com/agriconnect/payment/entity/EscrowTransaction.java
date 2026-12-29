@@ -34,6 +34,18 @@ public class EscrowTransaction {
     @Column(nullable = false)
     private EscrowStatus status;
 
+    /** Paystack's id of the refund, once known. */
+    @Column(name = "refund_id")
+    private Long refundId;
+
+    /** Committed before the refund is sent, so a lost reply cannot cause a second refund. */
+    @Column(name = "refund_sent_at")
+    private Instant refundSentAt;
+
+    /** Why the refund needs a person. For operators; not shown to users. */
+    @Column(name = "refund_note", length = 500)
+    private String refundNote;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -63,4 +75,11 @@ public class EscrowTransaction {
     public void setPaystackReference(String paystackReference) { this.paystackReference = paystackReference; }
     public EscrowStatus getStatus() { return status; }
     public void setStatus(EscrowStatus status) { this.status = status; }
+    public Long getRefundId() { return refundId; }
+    public void setRefundId(Long refundId) { this.refundId = refundId; }
+    public Instant getRefundSentAt() { return refundSentAt; }
+    public void setRefundSentAt(Instant refundSentAt) { this.refundSentAt = refundSentAt; }
+    public String getRefundNote() { return refundNote; }
+    public void setRefundNote(String refundNote) { this.refundNote = refundNote; }
+    public Instant getCreatedAt() { return createdAt; }
 }

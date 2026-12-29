@@ -17,19 +17,26 @@ import com.agriconnect.marketplace.repository.OrderRepository;
 import com.agriconnect.payment.entity.EscrowStatus;
 import com.agriconnect.payment.entity.EscrowTransaction;
 import com.agriconnect.payment.repository.EscrowTransactionRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class MarketplaceService {
 
     static final BigDecimal MAX_ORDER_TOTAL = new BigDecimal("9999999999.99");
+
+    @Value("${app.escrow.auto-release-days:7}")
+    private int autoReleaseDays;
 
     private final ListingRepository listingRepository;
     private final OrderRepository orderRepository;
@@ -127,7 +134,7 @@ public class MarketplaceService {
         order.setTotalAmount(total);
         order.setStatus(OrderStatus.PENDING_PAYMENT);
 
-        return OrderResponse.from(orderRepository.save(order), null);
+        return OrderResponse.from(orderRepository.save(order), null, false, autoReleaseDays);
     }
 
     /**
@@ -180,6 +187,7 @@ public class MarketplaceService {
             throw new IllegalArgumentException("Only paid orders can be marked fulfilled");
         }
         order.setStatus(OrderStatus.FULFILLED);
+        order.setFulfilledAt(Instant.now());
         return toResponses(List.of(orderRepository.save(order))).get(0);
     }
 
@@ -200,16 +208,22 @@ public class MarketplaceService {
             return List.of();
         }
         Map<Long, EscrowStatus> escrowByOrder = new HashMap<>();
+        Set<Long> refundFailed = new HashSet<>();
         for (EscrowTransaction t : escrowTransactionRepository.findByOrderIdInOrderById(
                 orders.stream().map(Order::getId).toList())) {
             escrowByOrder.merge(t.getOrderId(), t.getStatus(), MarketplaceService::furthestAlong);
+            if (t.getStatus() == EscrowStatus.REFUND_FAILED) {
+                refundFailed.add(t.getOrderId());
+            }
         }
-        return orders.stream().map(o -> OrderResponse.from(o, escrowByOrder.get(o.getId()))).toList();
+        return orders.stream().map(o -> OrderResponse.from(o, escrowByOrder.get(o.getId()),
+                refundFailed.contains(o.getId()), autoReleaseDays)).toList();
     }
 
     /** With several payment attempts, the one that received money is the one that matters. */
     private static EscrowStatus furthestAlong(EscrowStatus a, EscrowStatus b) {
-        for (EscrowStatus s : List.of(EscrowStatus.RELEASED, EscrowStatus.HELD, EscrowStatus.REFUNDED)) {
+        for (EscrowStatus s : List.of(EscrowStatus.RELEASED, EscrowStatus.HELD, EscrowStatus.REFUND_FAILED,
+                EscrowStatus.REFUND_PENDING, EscrowStatus.REFUNDED)) {
             if (a == s || b == s) {
                 return s;
             }

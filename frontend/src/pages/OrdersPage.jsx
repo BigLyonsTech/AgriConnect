@@ -4,24 +4,38 @@ import ConfirmButton from '../components/ConfirmButton';
 import { ActionMessage, ListStatus } from '../components/Feedback';
 import { useAuth } from '../features/auth/AuthContext';
 import { cancelOrder, markOrderFulfilled, myOrders, ordersAgainstMyListings } from '../api/marketplaceApi';
-import { confirmDelivery, initiatePayment } from '../api/paymentApi';
+import { approveRefund, confirmDelivery, initiatePayment, reportProblem, retryRefund } from '../api/paymentApi';
 import { useAction } from '../hooks/useAction';
 import { useList } from '../hooks/useList';
-import { CAN_SELL } from '../utils/roles';
+import { CAN_REFUND, CAN_SELL } from '../utils/roles';
 
 /** Order status, plus where the money is once a payment has been received. */
 function StatusCell({ order }) {
-  const refundDue = order.status === 'CANCELLED' && order.escrowStatus === 'HELD';
+  const held = order.escrowStatus === 'HELD';
+  const reported = order.problemReportedAt !== null;
+  const refundComing = order.escrowStatus === 'REFUND_PENDING'
+    || (held && (order.status === 'CANCELLED' || order.refundApproved));
   return (
     <td>
       <span className={`badge badge-${order.status.toLowerCase()}`}>{order.status}</span>
       {order.status === 'FULFILLED' && order.escrowStatus === 'RELEASED' && (
         <> <span className="badge badge-released">FUNDS RELEASED</span></>
       )}
-      {order.status === 'FULFILLED' && order.escrowStatus === 'HELD' && (
+      {order.status === 'FULFILLED' && held && !reported && (
         <> <span className="badge badge-pending">AWAITING BUYER CONFIRMATION</span></>
       )}
-      {refundDue && <> <span className="badge badge-pending">REFUND DUE</span></>}
+      {order.status === 'FULFILLED' && held && reported && !order.refundApproved && (
+        <> <span className="badge badge-pending">PROBLEM REPORTED, FUNDS ON HOLD</span></>
+      )}
+      {refundComing && <> <span className="badge badge-pending">REFUND ON ITS WAY</span></>}
+      {order.escrowStatus === 'REFUNDED' && <> <span className="badge badge-released">REFUNDED</span></>}
+      {order.refundFailed && <> <span className="badge badge-failed">REFUND FAILED</span></>}
+      {order.autoReleaseAt && (
+        <div className="cell-note">
+          Funds go to the seller on {new Date(order.autoReleaseAt).toLocaleDateString()} unless the buyer reports a problem.
+        </div>
+      )}
+      {reported && <div className="cell-note">Reported problem: {order.problemDescription}</div>}
     </td>
   );
 }
@@ -36,11 +50,15 @@ export default function OrdersPage() {
   const busy = action.busy !== null;
   // Confirming pays the seller and cannot be undone, so it takes a second click.
   const [confirmingId, setConfirmingId] = useState(null);
+  const canRefund = CAN_REFUND.includes(user?.role);
+  const [reportingId, setReportingId] = useState(null);
+  const [problem, setProblem] = useState('');
 
   // Reload even after a failure: it often means the other side changed the order.
   const act = async (order, list, request, options) => {
-    await action.run(request, { key: order.id, ...options });
+    const ok = await action.run(request, { key: order.id, ...options });
     list.reload();
+    return ok;
   };
 
   const handlePay = (order) =>
@@ -57,7 +75,7 @@ export default function OrdersPage() {
 
   const handleFulfill = (order) =>
     act(order, asSeller, () => markOrderFulfilled(order.id), {
-      success: `Order #${order.id} marked as fulfilled. You are paid once the buyer confirms delivery.`,
+      success: `Order #${order.id} marked as fulfilled. You are paid when the buyer confirms delivery, or automatically if they report no problem in time.`,
     });
 
   const handleConfirmDelivery = (order) => {
@@ -66,6 +84,31 @@ export default function OrdersPage() {
       success: `Delivery of order #${order.id} confirmed. The funds were released to the seller.`,
     });
   };
+
+  const openReport = (order) => {
+    setConfirmingId(null);
+    setProblem('');
+    setReportingId(order.id);
+  };
+
+  const handleReport = async (event, order) => {
+    event.preventDefault();
+    const ok = await act(order, asBuyer, () => reportProblem(order.id, problem), {
+      success: `Problem with order #${order.id} reported. The funds stay on hold until you confirm delivery or the seller refunds you.`,
+    });
+    // Keep the text after a failure, so the buyer does not have to type it again.
+    if (ok) setReportingId(null);
+  };
+
+  const handleApproveRefund = (order) =>
+    act(order, asSeller, () => approveRefund(order.id), {
+      success: `Refund of order #${order.id} approved. The money goes back to the buyer.`,
+    });
+
+  const handleRetryRefund = (order) =>
+    act(order, asSeller, () => retryRefund(order.id), {
+      success: `The refund of order #${order.id} will be tried again within a few minutes.`,
+    });
 
   return (
     <AppLayout>
@@ -93,15 +136,30 @@ export default function OrdersPage() {
                           <ConfirmButton disabled={busy} onConfirm={() => handleCancel(order, asBuyer)}>Cancel</ConfirmButton>
                         </>
                       )}
-                      {order.status === 'FULFILLED' && order.escrowStatus === 'HELD' && (
+                      {order.status === 'FULFILLED' && order.escrowStatus === 'HELD' && !order.refundApproved
+                        && reportingId !== order.id && (
                         confirmingId === order.id ? (
                           <>
                             <button className="btn-primary-sm" disabled={busy} onClick={() => handleConfirmDelivery(order)}>Yes, release funds</button>
                             <button className="btn-danger-sm" onClick={() => setConfirmingId(null)}>Not yet</button>
                           </>
                         ) : (
-                          <button className="btn-success-sm" disabled={busy} onClick={() => setConfirmingId(order.id)}>Confirm Delivery</button>
+                          <>
+                            <button className="btn-success-sm" disabled={busy} onClick={() => setConfirmingId(order.id)}>Confirm Delivery</button>
+                            {!order.problemReportedAt && (
+                              <button className="btn-danger-sm" disabled={busy} onClick={() => openReport(order)}>Report a problem</button>
+                            )}
+                          </>
                         )
+                      )}
+                      {reportingId === order.id && (
+                        <form className="report-form" onSubmit={(e) => handleReport(e, order)}>
+                          <textarea aria-label="What is wrong with the order?" placeholder="What is wrong with the order?"
+                            required maxLength={1000} rows={3} autoFocus
+                            value={problem} onChange={(e) => setProblem(e.target.value)} />
+                          <button type="submit" className="btn-primary-sm" disabled={busy || !problem.trim()}>Send report</button>
+                          <button type="button" className="btn-danger-sm" onClick={() => setReportingId(null)}>Close</button>
+                        </form>
                       )}
                     </td>
                   </tr>
@@ -132,6 +190,13 @@ export default function OrdersPage() {
                       )}
                       {order.status === 'PAID' && (
                         <button className="btn-primary-sm" disabled={busy} onClick={() => handleFulfill(order)}>Mark Fulfilled</button>
+                      )}
+                      {canRefund && order.status === 'FULFILLED' && order.escrowStatus === 'HELD'
+                        && order.problemReportedAt && !order.refundApproved && (
+                        <ConfirmButton disabled={busy} onConfirm={() => handleApproveRefund(order)}>Refund buyer</ConfirmButton>
+                      )}
+                      {canRefund && order.refundFailed && (
+                        <button className="btn-primary-sm" disabled={busy} onClick={() => handleRetryRefund(order)}>Retry refund</button>
                       )}
                     </td>
                   </tr>
