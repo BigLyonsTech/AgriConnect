@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AppLayout from '../components/AppLayout';
+import { FarmArt, FarmScene } from '../components/FarmArt';
 import { useAuth } from '../features/auth/AuthContext';
 import { getDashboardSummary } from '../api/analyticsApi';
 import { extractErrorMessage } from '../utils/errors';
@@ -18,12 +19,13 @@ export default function DashboardPage() {
 
   return (
     <AppLayout>
-      <div className="page-header">
-        <h1>Welcome, {user?.fullName?.split(' ')[0]} 👋</h1>
+      <div className="farm-banner">
+        <div>
+          <h1>Welcome, {user?.fullName?.split(' ')[0]}</h1>
+          <p>You're logged in to <strong>{user?.organizationName}</strong> as <strong>{user?.role}</strong>.</p>
+        </div>
+        <FarmScene />
       </div>
-      <p className="text-muted" style={{ marginBottom: 24 }}>
-        You're logged in to <strong>{user?.organizationName}</strong> as <strong>{user?.role}</strong>.
-      </p>
 
       {error && <div className="page-error" role="alert">{error}</div>}
 
@@ -45,29 +47,29 @@ export default function DashboardPage() {
         {CAN_SELL.includes(user?.role) && (
           <>
             <Link to="/farms" className="placeholder-card" style={{ textDecoration: 'none' }}>
-              <h3>🌾 Farms</h3>
+              <FarmArt kind="plantain" /><h3>Farms</h3>
               <p>Manage your farms</p>
             </Link>
             <Link to="/crops-livestock" className="placeholder-card" style={{ textDecoration: 'none' }}>
-              <h3>🌽 Crops & Livestock</h3>
-              <p>Track what's growing</p>
+              <FarmArt kind="goat" /><h3>Crops & Livestock</h3>
+              <p>Plants, herds and flocks</p>
             </Link>
             <Link to="/inventory" className="placeholder-card" style={{ textDecoration: 'none' }}>
-              <h3>📦 Inventory</h3>
+              <FarmArt kind="basket" /><h3>Inventory</h3>
               <p>Manage stock levels</p>
             </Link>
             <Link to="/finance" className="placeholder-card" style={{ textDecoration: 'none' }}>
-              <h3>💰 Finance</h3>
+              <FarmArt kind="maize" /><h3>Finance</h3>
               <p>Track income & expenses</p>
             </Link>
           </>
         )}
         <Link to="/marketplace" className="placeholder-card" style={{ textDecoration: 'none' }}>
-          <h3>🛒 Marketplace</h3>
-          <p>Buy & sell produce</p>
+          <FarmArt kind="tomato" /><h3>Marketplace</h3>
+          <p>Buy & sell produce and animals</p>
         </Link>
         <Link to="/orders" className="placeholder-card" style={{ textDecoration: 'none' }}>
-          <h3>📬 Orders</h3>
+          <FarmArt kind="poultry" /><h3>Orders</h3>
           <p>Payments & fulfillment</p>
         </Link>
       </div>

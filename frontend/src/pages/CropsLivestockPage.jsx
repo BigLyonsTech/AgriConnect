@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import AppLayout from '../components/AppLayout';
 import ConfirmButton from '../components/ConfirmButton';
+import { FarmArt, artKind } from '../components/FarmArt';
 import Field from '../components/Field';
 import { ActionMessage, ListStatus } from '../components/Feedback';
 import { listFarms, listCrops, createCrop, deleteCrop, listLivestock, createLivestock, deleteLivestock } from '../api/farmApi';
@@ -93,7 +94,7 @@ export default function CropsLivestockPage() {
               <tbody>
                 {crops.items.map((c) => (
                   <tr key={c.id}>
-                    <td>{c.cropName}</td>
+                    <td><div className="with-art"><FarmArt kind={artKind(c.cropName)} />{c.cropName}</div></td>
                     <td>{c.farmName}</td>
                     <td>{c.plantingDate || '—'}</td>
                     <td>{c.expectedHarvestDate || '—'}</td>
@@ -142,7 +143,7 @@ export default function CropsLivestockPage() {
               <tbody>
                 {livestock.items.map((l) => (
                   <tr key={l.id}>
-                    <td>{l.species}</td>
+                    <td><div className="with-art"><FarmArt kind={artKind(l.species)} />{l.species}</div></td>
                     <td>{l.breed || '—'}</td>
                     <td>{l.quantity}</td>
                     <td>{l.healthNotes || '—'}</td>

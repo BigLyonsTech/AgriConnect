@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthContext';
 import { CAN_SELL, PLATFORM_ADMIN } from '../utils/roles';
+import { LogoMark } from './FarmArt';
 import ResetDemoButton from './ResetDemoButton';
 import ThemeToggle from './ThemeToggle';
 import '../styles/applayout.css';
@@ -25,7 +26,7 @@ export default function AppLayout({ children }) {
     <div className="app-shell">
       <header className="app-header">
         <div className="app-logo">
-          🌱 Agri<span>Connect</span>
+          <LogoMark /> AgriConnect
         </div>
         <nav className="app-nav">
           {navItems.filter((item) => !item.roles || item.roles.includes(user?.role)).map((item) => (
