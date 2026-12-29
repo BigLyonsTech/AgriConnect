@@ -64,6 +64,10 @@ and **OpenWeatherMap** (weather). Set `PAYSTACK_SECRET_KEY` and
 them to the backend. Without them, those endpoints return 502 and everything
 else still works.
 
+## Deploying
+
+Backend and database on Render, frontend on Vercel: see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
 ## Running each half separately
 
 ```bash

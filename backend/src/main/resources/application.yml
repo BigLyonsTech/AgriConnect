@@ -1,5 +1,6 @@
 server:
-  port: 8080
+  # Hosts such as Render choose the port.
+  port: ${PORT:8080}
 
 spring:
   application:

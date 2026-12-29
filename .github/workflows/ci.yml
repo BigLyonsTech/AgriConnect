@@ -104,9 +104,30 @@ jobs:
   docker:
     name: Docker images build
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROJECT_NAME: agriconnect
+      JWT_SECRET: ci-build-only-not-a-real-secret-0123456789
     steps:
       - uses: actions/checkout@v4
       - name: Build all compose images
-        env:
-          JWT_SECRET: ci-build-only-not-a-real-secret-0123456789
         run: docker compose build
+      # Same memory, port and DATABASE_URL format as Render's free plan (render.yaml).
+      - name: Start the backend image as Render does
+        run: |
+          docker compose up -d --wait postgres
+          opts=$(python3 -c "import yaml; print(next(e['value'] for e in yaml.safe_load(open('render.yaml'))['services'][0]['envVars'] if e['key'] == 'JAVA_TOOL_OPTIONS'))")
+          docker run -d --name api --network host --memory 512m --memory-swap 512m \
+            -e PORT=10000 -e JWT_SECRET -e JAVA_TOOL_OPTIONS="$opts" \
+            -e DATABASE_URL=postgresql://agriconnect:agriconnect@localhost/agriconnect \
+            -e DB_USERNAME=agriconnect -e DB_PASSWORD=agriconnect \
+            agriconnect-backend
+          for i in $(seq 1 45); do
+            if curl -fs http://localhost:10000/actuator/health; then
+              curl -fsS -o /dev/null -X POST http://localhost:10000/api/auth/demo
+              docker stats --no-stream api
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs api
+          exit 1
