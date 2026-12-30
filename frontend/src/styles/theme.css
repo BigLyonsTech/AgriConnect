@@ -3,22 +3,24 @@
    components/ThemeToggle.jsx). Light values are the original palette. */
 :root{
   color-scheme: light;
-  --bg:#f8fbf9;
-  --tint:#edf8f1;          /* soft green page wash (hero, auth, why) */
+  --font-body: Figtree, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Baloo 2", Figtree, system-ui, sans-serif;
+  --bg:#f5f8ec;
+  --tint:#e8f2d8;          /* soft green page wash (hero, auth, why) */
   --surface:#ffffff;       /* cards, header, tables, inputs */
-  --surface-2:#f4f9f6;     /* table heads, stat tiles */
+  --surface-2:#f1f6e6;     /* table heads, stat tiles */
   --surface-glass:rgba(255,255,255,.92);
-  --text:#17312a;
-  --text-2:#344740;        /* form labels, nav links */
-  --muted:#61736c;
-  --subtle:#94a49d;
-  --line:#dfe9e4;
+  --text:#1c2e17;
+  --text-2:#374a30;        /* form labels, nav links */
+  --muted:#56664e;
+  --subtle:#6d7c64;
+  --line:#dbe5cd;
   --line-soft:#eef4f1;
-  --green:#08783f;         /* filled buttons / active states (white text on top) */
-  --green-dark:#075d33;
-  --green-light:#eaf7ef;   /* green tint backgrounds */
-  --green-line:#c8e6d3;
-  --green-text:#08783f;    /* green used as text on a surface */
+  --green:#1d6a37;         /* filled buttons / active states (white text on top) */
+  --green-dark:#14522a;
+  --green-light:#e6f2d9;   /* green tint backgrounds */
+  --green-line:#bcd8a4;
+  --green-text:#1d6a37;    /* green used as text on a surface */
   --danger:#b3261e;
   --danger-bg:#fdecec;
   --danger-line:#f3c9c5;
@@ -63,7 +65,8 @@
   --footer-bg:#0a120f;
 }
 
-body{ margin:0; background:var(--bg); color:var(--text); }
+body{ margin:0; font-family:var(--font-body); background:var(--bg); color:var(--text); }
+button, input, select, textarea{ font-family:inherit; }
 
 .theme-toggle{
   display:inline-grid; place-items:center; width:36px; height:36px; flex:none;

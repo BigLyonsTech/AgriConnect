@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { extractErrorMessage, extractFieldErrors } from '../../utils/errors';
+import { FarmScene, LogoMark } from '../../components/FarmArt';
 import ThemeToggle from '../../components/ThemeToggle';
 import '../../styles/auth.css';
 
@@ -45,10 +46,11 @@ export default function RegisterPage() {
 
   return (
     <div className="auth-page">
+      <FarmScene />
       <ThemeToggle className="theme-toggle-floating" />
       <div className="auth-card">
         <Link to="/" className="auth-logo">
-          🌱 Agri<span>Connect</span>
+          <LogoMark /> AgriConnect
         </Link>
         <h1>Create your account</h1>
         <p className="auth-subtitle">

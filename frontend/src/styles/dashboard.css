@@ -3,7 +3,7 @@
    across every authenticated page instead of being duplicated per page. */
 .dashboard-placeholder-grid{
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 16px;
   margin-top: 8px;
 }
@@ -23,3 +23,13 @@
 }
 .placeholder-card h3{ margin-bottom: 6px; }
 .placeholder-card p{ color: var(--subtle); font-size: 13px; }
+.placeholder-card .farm-art{ width: 84px; height: 64px; margin: 0 auto 12px; }
+
+.farm-banner{
+  position: relative; overflow: hidden; border-radius: 20px; margin-bottom: 24px;
+  padding: 22px 28px 214px; background: linear-gradient(var(--sky-1), var(--sky-2) 80%);
+}
+.farm-banner > div{ position: relative; z-index: 1; }
+.farm-banner h1{ font: 700 34px/1.1 var(--font-display); margin: 0; }
+.farm-banner p{ margin: 4px 0 0; }
+.farm-banner .farm-scene{ position: absolute; inset: auto 0 0; height: 270px; }

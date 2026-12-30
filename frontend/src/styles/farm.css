@@ -1,0 +1,19 @@
+/* The drawings in components/FarmArt.jsx. */
+:root{
+  --sky-1:#8fd0e6; --sky-2:#fdf0c4; --sun:#ffc531; --sun-glow:rgba(255,214,102,.45);
+  --hill-far:#a9cf9a; --hill-mid:#7fb562; --pasture:#5f9e41; --pasture-front:#467f30; --soil:#a8592f; --furrow:#8a4322; --tree:#4f8a3a; --tree-dark:#386b2b; --fence:#f4ead8;
+  --earth:#9a4522; --earth-dark:#7a3217; --sunny:#ffd45e; --ink-sunny:#2a2408;
+}
+:root[data-theme="dark"]{
+  --sky-1:#10243a; --sky-2:#3b4a5c; --sun:#f3efd6; --sun-glow:rgba(243,239,214,.14);
+  --hill-far:#2c4a45; --hill-mid:#24462f; --pasture:#1f4227; --pasture-front:#16321d; --soil:#4d2c1b; --furrow:#391e11; --tree:#23492a; --tree-dark:#18361f; --fence:#8d8674;
+  --earth:#5a2814; --earth-dark:#43200f; --sunny:#e9b93c;
+}
+.farm-art{ display:block; width:100%; height:100%; }
+.farm-scene{ display:block; width:100%; }
+.sc-sun{ fill:var(--sun); } .sc-glow{ fill:var(--sun-glow); }
+.sc-far{ fill:var(--hill-far); } .sc-mid{ fill:var(--hill-mid); } .sc-near{ fill:var(--pasture); } .sc-front{ fill:var(--pasture-front); }
+.sc-soil{ fill:var(--soil); } .sc-rows{ fill:none; stroke:var(--furrow); stroke-width:7; }
+.sc-tree{ fill:var(--tree); } .sc-tree-dark{ fill:var(--tree-dark); }
+.sc-fence{ fill:none; stroke:var(--fence); stroke-width:6; stroke-linecap:round; }
+.logo-mark{ width:38px; height:38px; flex:none; display:block; }

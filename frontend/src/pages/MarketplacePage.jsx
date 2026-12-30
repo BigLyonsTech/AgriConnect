@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import AppLayout from '../components/AppLayout';
 import ConfirmButton from '../components/ConfirmButton';
+import { FarmArt, artKind } from '../components/FarmArt';
 import Field from '../components/Field';
 import { ActionMessage, ListStatus } from '../components/Feedback';
 import { useAuth } from '../features/auth/AuthContext';
@@ -81,13 +82,18 @@ export default function MarketplacePage() {
           <ListStatus list={active} empty="No active listings right now." />
           {active.items.length > 0 && (
           <table className="data-table">
-            <thead><tr><th>Produce</th><th>Price</th><th>Available</th><th>Order</th></tr></thead>
+            <thead><tr><th>Item</th><th>Price</th><th>Available</th><th>Order</th></tr></thead>
             <tbody>
               {active.items.map((listing) => (
                 <tr key={listing.id}>
                   <td>
-                    <strong>{listing.produceName}</strong>
-                    {listing.description && <div style={{ fontSize: 12, color: 'var(--subtle)' }}>{listing.description}</div>}
+                    <div className="with-art">
+                      <FarmArt kind={artKind(listing.produceName)} />
+                      <div>
+                        <strong>{listing.produceName}</strong>
+                        {listing.description && <div style={{ fontSize: 12, color: 'var(--subtle)' }}>{listing.description}</div>}
+                      </div>
+                    </div>
                   </td>
                   <td>₦{Number(listing.pricePerUnit).toLocaleString()} / {listing.unit}</td>
                   <td>{listing.quantityAvailable} {listing.unit}</td>
@@ -135,14 +141,14 @@ export default function MarketplacePage() {
                     {farms.items.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                   </select>
                 </Field>
-                <Field label="Produce name" error={create.fieldErrors.produceName}>
-                  <input maxLength={255} value={listingForm.produceName} onChange={(e) => setListingForm((p) => ({ ...p, produceName: e.target.value }))} required placeholder="Tomatoes" />
+                <Field label="Produce or animal" error={create.fieldErrors.produceName}>
+                  <input maxLength={255} value={listingForm.produceName} onChange={(e) => setListingForm((p) => ({ ...p, produceName: e.target.value }))} required placeholder="Tomatoes, live goats" />
                 </Field>
                 <Field label="Price per unit (₦)" error={create.fieldErrors.pricePerUnit}>
                   <input type="number" min="0.01" max="9999999999.99" step="0.01" value={listingForm.pricePerUnit} onChange={(e) => setListingForm((p) => ({ ...p, pricePerUnit: e.target.value }))} required />
                 </Field>
                 <Field label="Unit" error={create.fieldErrors.unit}>
-                  <input maxLength={255} value={listingForm.unit} onChange={(e) => setListingForm((p) => ({ ...p, unit: e.target.value }))} required placeholder="kg" />
+                  <input maxLength={255} value={listingForm.unit} onChange={(e) => setListingForm((p) => ({ ...p, unit: e.target.value }))} required placeholder="kg, or head for animals" />
                 </Field>
                 <Field label="Quantity available" error={create.fieldErrors.quantityAvailable}>
                   <input type="number" min="0.01" max="9999999999.99" step="0.01" value={listingForm.quantityAvailable} onChange={(e) => setListingForm((p) => ({ ...p, quantityAvailable: e.target.value }))} required />
@@ -160,11 +166,11 @@ export default function MarketplacePage() {
           <ListStatus list={mine} empty="You haven't listed anything yet." />
           {mine.items.length > 0 && (
             <table className="data-table">
-              <thead><tr><th>Produce</th><th>Price</th><th>Available</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>Item</th><th>Price</th><th>Available</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 {mine.items.map((listing) => (
                   <tr key={listing.id}>
-                    <td>{listing.produceName}</td>
+                    <td><div className="with-art"><FarmArt kind={artKind(listing.produceName)} />{listing.produceName}</div></td>
                     <td>₦{Number(listing.pricePerUnit).toLocaleString()} / {listing.unit}</td>
                     <td>{listing.quantityAvailable} {listing.unit}</td>
                     <td><span className={`badge badge-${listing.status.toLowerCase()}`}>{listing.status}</span></td>
