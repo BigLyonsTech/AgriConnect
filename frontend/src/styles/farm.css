@@ -17,3 +17,13 @@
 .sc-tree{ fill:var(--tree); } .sc-tree-dark{ fill:var(--tree-dark); }
 .sc-fence{ fill:none; stroke:var(--fence); stroke-width:6; stroke-linecap:round; }
 .logo-mark{ width:38px; height:38px; flex:none; display:block; }
+
+.wake-notice{
+  position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:120; box-sizing:border-box;
+  display:flex; align-items:center; gap:16px; width:min(460px, calc(100% - 32px)); padding:14px 20px;
+  border-radius:16px; background:var(--sunny); color:var(--ink-sunny); box-shadow:0 14px 40px rgba(0,0,0,.28);
+  font:15px/1.4 var(--font-body);
+}
+.wake-notice .farm-art{ width:76px; height:60px; flex:none; }
+.wake-notice strong{ font:700 20px/1.2 var(--font-display); }
+.wake-notice p{ margin:2px 0 0; }

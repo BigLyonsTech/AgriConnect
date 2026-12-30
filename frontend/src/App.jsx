@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import WakeNotice from './components/WakeNotice';
 import { AuthProvider } from './features/auth/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import { CAN_SELL, PLATFORM_ADMIN } from './utils/roles';
@@ -46,6 +47,7 @@ export default function App() {
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <WakeNotice />
       </AuthProvider>
     </BrowserRouter>
   );

@@ -1,6 +1,5 @@
 import axios from 'axios';
-
-const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+import { backendAnswered, backendSilent, baseURL, untilAwake } from './wakeBackend';
 
 /** Fired on window when the server rejects the stored token. AuthContext listens and logs out. */
 export const SESSION_EXPIRED_EVENT = 'agriconnect:session-expired';
@@ -14,8 +13,10 @@ const httpClient = axios.create({
   },
 });
 
-// Attach the stored JWT (if any) to every outgoing request.
-httpClient.interceptors.request.use((config) => {
+// Wait for a sleeping backend, then attach the stored JWT (if any).
+// The wait does not count towards the timeout above.
+httpClient.interceptors.request.use(async (config) => {
+  await untilAwake();
   const token = localStorage.getItem('agriconnect_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -27,8 +28,13 @@ httpClient.interceptors.request.use((config) => {
 // 401, but it says nothing about the session, and neither does a late reply to a
 // request that was sent with an older token.
 httpClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    backendAnswered();
+    return response;
+  },
   (error) => {
+    if (error.response) backendAnswered();
+    else backendSilent();
     const token = localStorage.getItem('agriconnect_token');
     const sentToken = error.config?.headers?.Authorization;
     if (error.response?.status === 401 && token && sentToken === `Bearer ${token}`
