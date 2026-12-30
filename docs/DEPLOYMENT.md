@@ -33,7 +33,7 @@ Backend and PostgreSQL run on Render (`render.yaml`), the frontend on Vercel (`f
 
 ## Limits of Render's free plan
 
-- The backend sleeps after 15 minutes without visitors, and the next visit has to wait for it to start. Open the health address first and wait for `UP`.
+- The backend sleeps after 15 minutes without visitors, and starting it can take over a minute. The website wakes it as soon as a page opens and shows "Waking up the farm" to anyone who has to wait. Before a presentation, open the health address first and wait for `UP`.
 - Automatic release and refunds do not run while it sleeps. They continue once it is awake.
 - **The free database expires 30 days after it is created, has no backups, and is deleted 14 days later unless upgraded.** Use it for testing only.
 - The login limit (10 attempts a minute) counts by IP address. Behind Render's proxy, visitors may share one count.
